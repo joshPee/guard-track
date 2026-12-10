@@ -1021,7 +1021,7 @@ export default function GuardsPage() {
             <DialogDescription className="text-xs text-slate-500">
               Are you sure you want to remove <strong>{deletingGuard?.fullName}</strong> ({deletingGuard?.badgeId})?
               {deletingGuard?.status === 'INACTIVE'
-                ? ' This guard is inactive — they will be permanently deleted unless they have related records, in which case they remain inactive to preserve history.'
+                ? ' This guard is inactive — confirming will permanently delete them and their associated records from the database.'
                 : ' If this guard has past attendance or leave records, their status will be set to INACTIVE to preserve history.'}
             </DialogDescription>
           </DialogHeader>

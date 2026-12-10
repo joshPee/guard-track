@@ -4,6 +4,12 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 
+let outsideEnumEnsured = false
+async function ensureOutsideShiftEnum() {
+  if (outsideEnumEnsured) return
+  await prisma.$executeRawUnsafe(`ALTER TYPE "GuardShiftType" ADD VALUE IF NOT EXISTS 'OUTSIDE'`)
+  outsideEnumEnsured = true
+}
 const guardSchema = z.object({
   fullName: z.string().min(1),
   badgeId: z.string().min(1),
@@ -67,6 +73,9 @@ export async function POST(req: Request) {
     if (data.startDate) {
       data.startDate = new Date(data.startDate)
     }
+    if (data.shiftType === 'OUTSIDE') {
+      await ensureOutsideShiftEnum()
+    }
 
     const guard = await prisma.guard.create({
       data,
@@ -107,6 +116,9 @@ export async function PUT(req: Request) {
     }
     if (data.startDate) {
       data.startDate = new Date(data.startDate)
+    }
+    if (data.shiftType === 'OUTSIDE') {
+      await ensureOutsideShiftEnum()
     }
 
     const guard = await prisma.guard.update({

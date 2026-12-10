@@ -4,6 +4,13 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 
+let outsideEnumEnsured = false
+async function ensureOutsideShiftEnum() {
+  if (outsideEnumEnsured) return
+  await prisma.$executeRawUnsafe(`ALTER TYPE "GuardShiftType" ADD VALUE IF NOT EXISTS 'OUTSIDE'`)
+  outsideEnumEnsured = true
+}
+
 const guardUpdateSchema = z.object({
   fullName: z.string().min(1).optional(),
   badgeId: z.string().min(1).optional(),
@@ -66,6 +73,9 @@ export async function PUT(
     if (data.startDate) {
       data.startDate = new Date(data.startDate)
     }
+    if (data.shiftType === 'OUTSIDE') {
+      await ensureOutsideShiftEnum()
+    }
 
     const guard = await prisma.guard.update({
       where: { id: params.id },
@@ -93,13 +103,43 @@ export async function DELETE(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    const existing = await prisma.guard.findUnique({
+      where: { id: params.id },
+      select: { id: true, status: true },
+    })
+    if (!existing) {
+      return NextResponse.json({ error: 'Guard not found' }, { status: 404 })
+    }
+
+    // If the guard is already INACTIVE, permanently delete them and their related records
+    if (existing.status === 'INACTIVE') {
+      await prisma.$transaction(async (tx) => {
+        await tx.attendanceAudit.deleteMany({
+          where: { attendanceRecord: { guardId: params.id } },
+        })
+        await tx.attendanceRecord.deleteMany({
+          where: { guardId: params.id },
+        })
+        await tx.dailyDutyAssignment.deleteMany({
+          where: { guardId: params.id },
+        })
+        await tx.leaveRecord.deleteMany({
+          where: { guardId: params.id },
+        })
+        await tx.guard.delete({
+          where: { id: params.id },
+        })
+      })
+      return NextResponse.json({ success: true, deleted: true })
+    }
+
     try {
       await prisma.guard.delete({
         where: { id: params.id },
       })
-      return NextResponse.json({ success: true })
+      return NextResponse.json({ success: true, deleted: true })
     } catch (deleteError: any) {
-      // If the guard has related records (leave, assignments, attendance),
+      // If an active guard has related records (leave, assignments, attendance),
       // preserve history by deactivating instead of hard-deleting.
       if (deleteError?.code === 'P2003') {
         await prisma.guard.update({
