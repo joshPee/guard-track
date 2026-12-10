@@ -64,11 +64,18 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url)
     const date = searchParams.get('date')
     const shiftId = searchParams.get('shiftId')
+    const guardId = searchParams.get('guardId')
 
     const records = await prisma.attendanceRecord.findMany({
       where: {
-        shiftDate: date ? new Date(date) : undefined,
+        shiftDate: date
+          ? {
+              gte: new Date(`${date}T00:00:00.000Z`),
+              lte: new Date(`${date}T23:59:59.999Z`),
+            }
+          : undefined,
         shiftId: shiftId || undefined,
+        guardId: guardId || undefined,
       },
       include: {
         guard: true,

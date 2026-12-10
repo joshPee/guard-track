@@ -213,8 +213,9 @@ export default function AssignmentsPortalPage() {
         }
       }
 
-      // Live check-in status overlay (try authenticated attendance API first, fallback to public kiosk endpoint for today)
+      // Live check-in status overlay (authenticated attendance API + public kiosk endpoint for today)
       const nextAttMap: Record<string, { inTime: string | null; status: string | null; minutesLate?: number }> = {}
+      const todayStr = new Date().toISOString().split('T')[0]
       const attRes = await fetch(`/api/attendance?date=${selectedDate}&shiftId=${selectedShift}`)
       if (attRes.ok) {
         const attData = await attRes.json()
@@ -229,21 +230,21 @@ export default function AssignmentsPortalPage() {
             }
           })
         }
-      } else {
-        const todayStr = new Date().toISOString().split('T')[0]
-        if (selectedDate === todayStr) {
-          const kioskRes = await fetch(`/api/check-in?shift=${selectedShift}`, { cache: 'no-store' })
-          if (kioskRes.ok) {
-            const kioskData = await kioskRes.json()
-            if (Array.isArray(kioskData?.guards)) {
-              kioskData.guards.forEach((g: any) => {
+      }
+      if (selectedDate === todayStr) {
+        const kioskRes = await fetch(`/api/check-in?shift=${selectedShift}`, { cache: 'no-store' })
+        if (kioskRes.ok) {
+          const kioskData = await kioskRes.json()
+          if (Array.isArray(kioskData?.guards)) {
+            kioskData.guards.forEach((g: any) => {
+              if (!nextAttMap[g.id]?.inTime) {
                 nextAttMap[g.id] = {
                   inTime: g.inTime || null,
                   status: g.status || null,
                   minutesLate: g.minutesLate || 0,
                 }
-              })
-            }
+              }
+            })
           }
         }
       }
@@ -577,8 +578,12 @@ export default function AssignmentsPortalPage() {
   }, [shifts, selectedShift])
 
   // Render a single assignment card (reusable for both flat and zone views)
+  const isTodaySelected = selectedDate === new Date().toISOString().split('T')[0]
   const renderAssignmentCard = (assignment: DailyAssignment, shiftCtx?: 'DAY' | 'NIGHT') => {
     const ctx = shiftCtx ?? (isDayShift ? 'DAY' : 'NIGHT')
+    const att =
+      attendanceMap[assignment.guard.id] ??
+      (isTodaySelected ? { inTime: null, status: 'PENDING' } : null)
     return (
       <GuardCard
         key={assignment.id}
@@ -587,7 +592,7 @@ export default function AssignmentsPortalPage() {
         excused={!!assignment.excused}
         excuseReason={assignment.excuseReason}
         activeShiftContext={ctx}
-        attendanceStatus={attendanceMap[assignment.guard.id] ?? null}
+        attendanceStatus={att}
       />
     )
   }
