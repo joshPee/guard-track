@@ -1266,7 +1266,7 @@ export default function GuardDirectoryPage() {
                 }`}
             >
               <Shield className="w-3.5 h-3.5" />
-              <span>{assignMode ? 'Exit Assign Mode' : '⚡ Assign Mode'}</span>
+              <span>{assignMode ? 'Exit Assign' : 'Assign'}</span>
             </Button>
             {selectedGuardIds.size === 2 && (
               <Button
