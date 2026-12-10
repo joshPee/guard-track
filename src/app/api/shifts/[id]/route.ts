@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
+import { evaluateSignInLateness } from '@/lib/shift-utils'
 
 const shiftSchema = z.object({
   name: z.string().min(1),
@@ -35,7 +36,31 @@ export async function PUT(
       },
     })
 
-    return NextResponse.json(shift)
+    // Re-evaluate existing check-ins against the new timings so reports and
+    // dashboards reflect the updated grace period retroactively.
+    const records = await prisma.attendanceRecord.findMany({
+      where: {
+        shiftId: params.id,
+        signInTime: { not: null },
+        status: { in: ['PRESENT', 'LATE'] },
+      },
+      select: { id: true, signInTime: true, status: true, minutesLate: true },
+    })
+
+    let recalculatedRecords = 0
+    for (const record of records) {
+      if (!record.signInTime) continue
+      const calc = evaluateSignInLateness(record.signInTime, shift)
+      if (calc.status !== record.status || calc.minutesLate !== record.minutesLate) {
+        await prisma.attendanceRecord.update({
+          where: { id: record.id },
+          data: { status: calc.status, minutesLate: calc.minutesLate },
+        })
+        recalculatedRecords++
+      }
+    }
+
+    return NextResponse.json({ ...shift, recalculatedRecords })
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'Invalid data', details: error.errors }, { status: 400 })

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { evaluateSignInLateness } from '@/lib/shift-utils'
 import { z } from 'zod'
 
 const attendanceRecordSchema = z.object({
@@ -25,28 +26,11 @@ function calculateStatus(
     return { status: 'ABSENT', minutesLate: 0 }
   }
 
-  const signIn = new Date(signInTime)
-  const [hours, minutes] = shiftStartTime.split(':').map(Number)
-  const shiftStart = new Date(signIn)
-  shiftStart.setHours(hours, minutes, 0, 0)
-
-  const isOvernight = shiftStartTime > shiftEndTime
-  if (isOvernight && signIn < shiftStart) {
-    // Only roll shiftStart back to yesterday if signIn is after midnight (before shift end)
-    const [endH, endM] = shiftEndTime.split(':').map(Number)
-    const shiftEnd = new Date(signIn)
-    shiftEnd.setHours(endH, endM, 0, 0)
-    if (signIn <= shiftEnd) {
-      shiftStart.setDate(shiftStart.getDate() - 1)
-    }
-  }
-
-  const diffMinutes = Math.floor((signIn.getTime() - shiftStart.getTime()) / 60000)
-  if (diffMinutes > graceMinutes) {
-    return { status: 'LATE', minutesLate: diffMinutes }
-  }
-
-  return { status: 'PRESENT', minutesLate: 0 }
+  return evaluateSignInLateness(new Date(signInTime), {
+    startTime: shiftStartTime,
+    endTime: shiftEndTime,
+    graceMinutes,
+  })
 }
 
 function calculateShiftDate(signInTime: string, shiftStartTime: string, shiftEndTime?: string): string {

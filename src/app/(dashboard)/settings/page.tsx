@@ -336,6 +336,7 @@ export default function SettingsPage() {
         return
       }
       const updated: Shift = data
+      const recounted = typeof data.recalculatedRecords === 'number' ? data.recalculatedRecords : 0
       setShifts((prev) => prev.map((s) => (s.id === updated.id ? updated : s)))
       setShiftDrafts((prev) => ({
         ...prev,
@@ -346,7 +347,12 @@ export default function SettingsPage() {
           graceMinutes: updated.graceMinutes,
         },
       }))
-      toast.success(`${updated.name} shift settings saved`, 'Shift Updated')
+      toast.success(
+        recounted > 0
+          ? `${updated.name} saved — ${recounted} existing check-in${recounted === 1 ? '' : 's'} re-evaluated`
+          : `${updated.name} shift settings saved`,
+        'Shift Updated'
+      )
     } catch {
       toast.error('An error occurred while saving the shift.')
     } finally {
@@ -549,7 +555,7 @@ export default function SettingsPage() {
                 </span>
                 <div>
                   <CardTitle className="text-base font-semibold text-slate-900 dark:text-white">Shift Timings & Grace Periods</CardTitle>
-                  <CardDescription className="text-xs text-slate-500">Control start and end hours, plus late threshold allowances</CardDescription>
+                  <CardDescription className="text-xs text-slate-500">Control start and end hours, plus late threshold allowances — existing check-ins are re-evaluated on save</CardDescription>
                 </div>
               </div>
               {isSupervisor && (

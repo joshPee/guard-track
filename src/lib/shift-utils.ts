@@ -64,6 +64,38 @@ export function evaluateShiftLateness(
 }
 
 /**
+ * Evaluate a concrete sign-in timestamp against a shift's current timings.
+ * Mirrors the server-side lateness rules used when attendance is recorded:
+ * overnight shifts roll the start back to the previous day for post-midnight
+ * sign-ins, and anything beyond graceMinutes counts as LATE.
+ */
+export function evaluateSignInLateness(
+  signInTime: Date,
+  shift: Pick<ShiftConfig, 'startTime' | 'endTime' | 'graceMinutes'>
+): { status: 'PRESENT' | 'LATE'; minutesLate: number } {
+  const [sh, sm] = shift.startTime.split(':').map(Number)
+  const [eh, em] = shift.endTime.split(':').map(Number)
+
+  const shiftStart = new Date(signInTime)
+  shiftStart.setHours(sh, sm, 0, 0)
+
+  const isOvernight = shift.startTime > shift.endTime
+  if (isOvernight && signInTime < shiftStart) {
+    const shiftEnd = new Date(signInTime)
+    shiftEnd.setHours(eh, em, 0, 0)
+    if (signInTime <= shiftEnd) {
+      shiftStart.setDate(shiftStart.getDate() - 1)
+    }
+  }
+
+  const diffMinutes = Math.floor((signInTime.getTime() - shiftStart.getTime()) / 60000)
+  if (diffMinutes > shift.graceMinutes) {
+    return { status: 'LATE', minutesLate: diffMinutes }
+  }
+  return { status: 'PRESENT', minutesLate: 0 }
+}
+
+/**
  * Generate quick time-preset chips around a shift's startTime and graceMinutes.
  */
 export function buildShiftTimePresets(startTime: string, graceMinutes: number): string[] {
