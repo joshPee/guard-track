@@ -193,6 +193,28 @@ export async function POST(req: Request) {
       })
 
       const results = await prisma.$transaction(operations)
+
+      // Also sync dutyPointId onto any existing AttendanceRecord for the same guard, shift, and date
+      const syncOps = batch
+        .filter((item) => item.dutyPointId && item.dutyPointId !== 'unassigned')
+        .map((item) => {
+          const dayStart = new Date(item.date)
+          dayStart.setHours(0, 0, 0, 0)
+          const dayEnd = new Date(item.date)
+          dayEnd.setHours(23, 59, 59, 999)
+          return prisma.attendanceRecord.updateMany({
+            where: {
+              guardId: item.guardId,
+              shiftId: item.shiftId,
+              shiftDate: { gte: dayStart, lte: dayEnd },
+            },
+            data: { dutyPointId: item.dutyPointId as string },
+          })
+        })
+      if (syncOps.length > 0) {
+        await prisma.$transaction(syncOps)
+      }
+
       return NextResponse.json({ success: true, count: results.length })
     }
 
@@ -229,6 +251,20 @@ export async function POST(req: Request) {
         shiftId: validatedData.shiftId,
         date: assignmentDate,
       },
+    })
+
+    // Sync dutyPointId onto any existing AttendanceRecord for the same guard, shift, and date
+    const dayStart = new Date(validatedData.date)
+    dayStart.setHours(0, 0, 0, 0)
+    const dayEnd = new Date(validatedData.date)
+    dayEnd.setHours(23, 59, 59, 999)
+    await prisma.attendanceRecord.updateMany({
+      where: {
+        guardId: validatedData.guardId,
+        shiftId: validatedData.shiftId,
+        shiftDate: { gte: dayStart, lte: dayEnd },
+      },
+      data: { dutyPointId: validatedData.dutyPointId as string },
     })
 
     return NextResponse.json(assignment, { status: 201 })

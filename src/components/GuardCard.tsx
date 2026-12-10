@@ -376,7 +376,12 @@ export function GuardCard({
                         attendanceStatus.status === 'LATE' ? 'bg-amber-500' : 'bg-emerald-500'
                       }`}
                     />
-                    In {new Date(attendanceStatus.inTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                    In{' '}
+                    {new Date(attendanceStatus.inTime).toLocaleTimeString('en-US', {
+                      hour: 'numeric',
+                      minute: '2-digit',
+                      hour12: true,
+                    })}
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">

@@ -72,6 +72,29 @@ export default function AttendancePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guards.length, dutyPoints.length, date, shift])
 
+  // Auto-sync daily duty assignments onto /attendance when tab regains focus or every 30s (if no unsaved edits)
+  useEffect(() => {
+    if (guards.length === 0 || dutyPoints.length === 0) return
+    const syncIfClean = () => {
+      if (!hasChanges && !saving) {
+        loadRoster(true)
+      }
+    }
+    const onFocus = () => syncIfClean()
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncIfClean()
+    }
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onVisibility)
+    const interval = setInterval(syncIfClean, 30000)
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onVisibility)
+      clearInterval(interval)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guards.length, dutyPoints.length, date, shift, hasChanges, saving])
+
   // Fetch approved leave overlapping the selected date (leave-conflict warnings)
   useEffect(() => {
     const fetchLeave = async () => {
@@ -137,11 +160,13 @@ export default function AttendancePage() {
     } catch (e) { console.error(e) }
   }
 
-  const loadRoster = async () => {
-    setLoading(true)
+  const loadRoster = async (isSilent = false) => {
+    if (!isSilent) setLoading(true)
     try {
       const res = await fetch(`/api/attendance?date=${date}`)
-      const assignmentsRes = await fetch(`/api/daily-assignments?date=${date}&shiftId=${shift}`)
+      const assignmentsRes = await fetch(`/api/daily-assignments?date=${date}&shiftId=${shift}`, {
+        cache: 'no-store',
+      })
 
       if (res.ok && assignmentsRes.ok) {
         const records = await res.json()
@@ -154,7 +179,8 @@ export default function AttendancePage() {
         })
 
         const rows: AttendanceRow[] = guards.map((guard) => {
-          const existing = records.find((r: any) => r.guardId === guard.id)
+          const existing = records.find((r: any) => r.guardId === guard.id && r.shiftId === shift) ||
+            records.find((r: any) => r.guardId === guard.id)
           // Priority: daily assignment > existing record > default > first duty point
           const dutyPointId = assignmentMap[guard.id] || existing?.dutyPointId || guard.defaultDutyPoint?.id || dutyPoints[0]?.id || ''
           const assignedDp = dutyPoints.find((dp) => dp.id === dutyPointId)
@@ -177,7 +203,7 @@ export default function AttendancePage() {
     } catch (e) {
       console.error(e)
     } finally {
-      setLoading(false)
+      if (!isSilent) setLoading(false)
     }
   }
 
@@ -209,12 +235,15 @@ export default function AttendancePage() {
     setHasChanges(true)
   }
 
-  // Get expected shift ID based on time (for database)
-  const getShiftIdForTime = (signInTime: string) => {
-    if (!signInTime) return shift
+  // Get expected shift ID based on active shift (or guard shiftType) so early arrivals stay on Day Shift
+  const getShiftIdForTime = (signInTime: string, guardId?: string) => {
+    const guard = guardId ? guards.find((g) => g.id === guardId) : null
+    if (guard?.shiftType === 'DAY') return 'day-shift'
+    if (guard?.shiftType === 'NIGHT') return 'night-shift'
+    if (shift) return shift
+    if (!signInTime) return 'day-shift'
     const [hours] = signInTime.split(':').map(Number)
-    // 06:00-17:59 = day-shift, 18:00-05:59 = night-shift
-    return hours >= 6 && hours < 18 ? 'day-shift' : 'night-shift'
+    return hours >= 5 && hours < 18 ? 'day-shift' : 'night-shift'
   }
 
   const markRowPresent = (index: number, presetTime?: string) => {
@@ -403,7 +432,7 @@ export default function AttendancePage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             guardId: row.guardId,
-            shiftId: getShiftIdForTime(row.signInTime),
+            shiftId: getShiftIdForTime(row.signInTime, row.guardId),
             dutyPointId: row.dutyPointId,
             shiftDate: date,
             signInTime: row.signInTime ? `${date}T${row.signInTime}` : null,

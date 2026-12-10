@@ -648,7 +648,11 @@ export default function AssignmentsPortalPage() {
       const att = attendanceMap[a.guard.id]
       let line = a.guard.fullName
       if (att?.inTime) {
-        const t = new Date(att.inTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+        const t = new Date(att.inTime).toLocaleTimeString('en-US', {
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true,
+        })
         if (att.status === 'LATE') {
           line += ` (${t}${att.minutesLate ? ` · ${att.minutesLate}m late` : ' · Late'})`
         } else if (checkInFilter !== 'ALL') {
