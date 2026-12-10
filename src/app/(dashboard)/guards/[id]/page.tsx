@@ -72,6 +72,7 @@ interface AttendanceRecord {
   signInTime: string | null
   status: string
   minutesLate: number
+  remarks: string | null
   dutyPoint: { name: string }
   shift: { name: string }
 }
@@ -84,6 +85,13 @@ interface LeaveRecord {
   reason: string | null
   refNumber: string | null
   status: string
+}
+
+function formatLate(mins: number) {
+  if (mins < 60) return `${mins}m`
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  return m > 0 ? `${h}h ${m}m` : `${h}h`
 }
 
 function formatTenure(startDate: string | null) {
@@ -326,7 +334,7 @@ export default function GuardDetailPage() {
     )
   }
 
-  const shiftTypeLabel = guard.shiftType === 'DAY' ? 'Day Shift (DS)' : guard.shiftType === 'NIGHT' ? 'Night Shift (NS)' : 'Both Shifts'
+  const shiftTypeLabel = guard.shiftType === 'DAY' ? 'Day Shift (DS)' : guard.shiftType === 'NIGHT' ? 'Night Shift (NS)' : guard.shiftType === 'OUTSIDE' ? 'Outside Deployment' : 'Both Shifts'
 
   return (
     <div className="space-y-4 pb-8">
@@ -407,6 +415,8 @@ export default function GuardDetailPage() {
                     ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
                     : guard.shiftType === 'NIGHT'
                     ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300'
+                    : guard.shiftType === 'OUTSIDE'
+                    ? 'bg-cyan-100 text-cyan-700 dark:bg-cyan-950/60 dark:text-cyan-300'
                     : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                 }`}>
                   {shiftTypeLabel}
@@ -576,10 +586,15 @@ export default function GuardDetailPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
+                      {record.remarks?.includes('kiosk') && (
+                        <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300">
+                          Self
+                        </span>
+                      )}
                       <StatusBadge status={record.status} />
                       {record.minutesLate > 0 && (
                         <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">
-                          +{record.minutesLate}m late
+                          +{formatLate(record.minutesLate)} late
                         </span>
                       )}
                     </div>
@@ -767,6 +782,7 @@ export default function GuardDetailPage() {
                   <SelectItem value="DAY">Day Shift Only (DS)</SelectItem>
                   <SelectItem value="NIGHT">Night Shift Only (NS)</SelectItem>
                   <SelectItem value="BOTH">Both Shifts (Day & Night)</SelectItem>
+                  <SelectItem value="OUTSIDE">Outside Deployment (Excluded from Day/Night)</SelectItem>
                 </SelectContent>
               </Select>
             </div>

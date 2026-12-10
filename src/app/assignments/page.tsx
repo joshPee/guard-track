@@ -437,7 +437,7 @@ export default function AssignmentsPortalPage() {
       `"${a.guard.fullName}"`,
       `"${a.guard.badgeId}"`,
       `"${a.guard.phone || 'N/A'}"`,
-      `"${a.guard.shiftType === 'DAY' ? 'Day Shift' : a.guard.shiftType === 'NIGHT' ? 'Night Shift' : 'Both Shifts'}"`,
+      `"${a.guard.shiftType === 'DAY' ? 'Day Shift' : a.guard.shiftType === 'NIGHT' ? 'Night Shift' : a.guard.shiftType === 'OUTSIDE' ? 'Outside Deployment' : 'Both Shifts'}"`,
       `"${a.dutyPoint.name}"`,
       `"${a.shift.name}"`,
       `"${new Date(a.date).toLocaleDateString()}"`,
@@ -1132,6 +1132,8 @@ export default function AssignmentsPortalPage() {
                             ? 'Day'
                             : row.assignment.guard.shiftType === 'NIGHT'
                             ? 'Night'
+                            : row.assignment.guard.shiftType === 'OUTSIDE'
+                            ? 'Outside'
                             : 'Both'}
                         </td>
                         <td className="py-2.5 px-4">
@@ -1227,7 +1229,9 @@ export default function AssignmentsPortalPage() {
                         ? 'Day'
                         : row.assignment.guard.shiftType === 'NIGHT'
                           ? 'Night'
-                          : 'Both'}
+                          : row.assignment.guard.shiftType === 'OUTSIDE'
+                            ? 'Outside'
+                            : 'Both'}
                     </td>
                   </tr>
                 )

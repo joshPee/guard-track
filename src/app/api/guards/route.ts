@@ -10,7 +10,7 @@ const guardSchema = z.object({
   phone: z.string().nullish(),
   defaultDutyPointId: z.string().nullish(),
   photoUrl: z.string().nullish(),
-  shiftType: z.enum(['DAY', 'NIGHT', 'BOTH']).optional(),
+  shiftType: z.enum(['DAY', 'NIGHT', 'BOTH', 'OUTSIDE']).optional(),
   designation: z.string().nullish(),
   excludeFromDuty: z.boolean().optional(),
   startDate: z.string().nullish(),

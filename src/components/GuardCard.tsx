@@ -99,6 +99,7 @@ export function GuardCard({
 
   const showShiftBadge =
     !isOutside &&
+    guard.shiftType !== 'OUTSIDE' &&
     (activeShiftContext === null ||
       guard.shiftType === 'BOTH' ||
       guard.shiftType !== activeShiftContext)

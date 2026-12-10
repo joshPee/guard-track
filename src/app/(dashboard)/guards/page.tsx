@@ -93,7 +93,7 @@ export default function GuardsPage() {
   const [dutyPoints, setDutyPoints] = useState<DutyPoint[]>([])
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL')
-  const [shiftTypeFilter, setShiftTypeFilter] = useState<'ALL' | 'DAY' | 'NIGHT'>('ALL')
+  const [shiftTypeFilter, setShiftTypeFilter] = useState<'ALL' | 'DAY' | 'NIGHT' | 'OUTSIDE'>('ALL')
   const [sortMode, setSortMode] = useState<'name' | 'badge' | 'newest' | 'status'>('name')
   const [loading, setLoading] = useState(true)
 
@@ -376,7 +376,7 @@ export default function GuardsPage() {
         `"${g.badgeId}"`,
         `"${g.phone || ''}"`,
         `"${g.status}"`,
-        `"${g.shiftType === 'DAY' ? 'Day' : g.shiftType === 'NIGHT' ? 'Night' : 'Both'}"`,
+        `"${g.shiftType === 'DAY' ? 'Day' : g.shiftType === 'NIGHT' ? 'Night' : g.shiftType === 'OUTSIDE' ? 'Outside' : 'Both'}"`,
         `"${g.defaultDutyPoint?.name || 'Unassigned'}"`,
         `"${g.startDate ? new Date(g.startDate).toISOString().slice(0, 10) : ''}"`,
       ])
@@ -465,6 +465,7 @@ export default function GuardsPage() {
                 <SelectItem value="ALL">All Shifts ({guards.length})</SelectItem>
                 <SelectItem value="DAY">Day Shift ({guards.filter((g) => g.shiftType === 'DAY').length})</SelectItem>
                 <SelectItem value="NIGHT">Night Shift ({guards.filter((g) => g.shiftType === 'NIGHT').length})</SelectItem>
+                <SelectItem value="OUTSIDE">Outside Deployment ({guards.filter((g) => g.shiftType === 'OUTSIDE').length})</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -558,8 +559,16 @@ export default function GuardsPage() {
                           )}
                           <StatusBadge status={guard.status} />
                           {guard.shiftType && guard.shiftType !== 'BOTH' && (
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${guard.shiftType === 'DAY' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300' : 'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300'}`}>
-                              {guard.shiftType === 'DAY' ? 'DS' : 'NS'}
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                                guard.shiftType === 'DAY'
+                                  ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300'
+                                  : guard.shiftType === 'NIGHT'
+                                  ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300'
+                                  : 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/50 dark:text-cyan-300'
+                              }`}
+                            >
+                              {guard.shiftType === 'DAY' ? 'DS' : guard.shiftType === 'NIGHT' ? 'NS' : 'Outside'}
                             </span>
                           )}
                         </div>
@@ -895,6 +904,7 @@ export default function GuardsPage() {
                   <SelectItem value="DAY">Day Shift Only (DS)</SelectItem>
                   <SelectItem value="NIGHT">Night Shift Only (NS)</SelectItem>
                   <SelectItem value="BOTH">Both Shifts (Day & Night)</SelectItem>
+                  <SelectItem value="OUTSIDE">Outside Deployment (Excluded from Day/Night)</SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-[10px] text-slate-400">

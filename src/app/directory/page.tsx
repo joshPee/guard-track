@@ -112,7 +112,7 @@ export default function GuardDirectoryPage() {
   const [dailyAssignments, setDailyAssignments] = useState<DailyAssignment[]>([])
   const [excusedMap, setExcusedMap] = useState<Record<string, { type: string; reason: string | null }>>({})
   const [searchQuery, setSearchQuery] = useState('')
-  const [shiftTypeFilter, setShiftTypeFilter] = useState<'ALL' | 'DAY' | 'NIGHT'>('ALL')
+  const [shiftTypeFilter, setShiftTypeFilter] = useState<'ALL' | 'DAY' | 'NIGHT' | 'OUTSIDE'>('ALL')
   const [selectedDutyPointFilter, setSelectedDutyPointFilter] = useState('ALL')
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0])
   const [selectedShift, setSelectedShift] = useState('')
@@ -286,10 +286,13 @@ export default function GuardDirectoryPage() {
         return matchesSearch && matchesShift
       }
 
-      // Shift type filter — scoped supervisors are locked to their shift's guards (incl. BOTH)
+      // Shift type filter — scoped supervisors are locked to their shift's guards (incl. BOTH);
+      // guards with shiftType === 'OUTSIDE' never appear on Day/Night rosters unless explicitly filtered
       const matchesShiftType = scopedType
         ? guard.shiftType === scopedType || guard.shiftType === 'BOTH'
-        : shiftTypeFilter === 'ALL' || guard.shiftType === shiftTypeFilter
+        : shiftTypeFilter === 'ALL'
+        ? guard.shiftType !== 'OUTSIDE'
+        : guard.shiftType === shiftTypeFilter
 
       // Duty point filter
       const assigned = assignmentMap.get(guard.id)
@@ -532,23 +535,35 @@ export default function GuardDirectoryPage() {
 
   // KPI Statistics
   const stats = useMemo(() => {
+    const shiftGuards = guards.filter((g) => g.shiftType !== 'OUTSIDE')
     const dayGuards = guards.filter((g) => g.shiftType === 'DAY' || g.shiftType === 'BOTH').length
     const nightGuards = guards.filter((g) => g.shiftType === 'NIGHT' || g.shiftType === 'BOTH').length
     const offDutyCount = dailyAssignments.filter((a) =>
       a.dutyPoint?.name?.toLowerCase().includes('off duty') || a.dutyPoint?.name?.toLowerCase().includes('off day')
     ).length
-    const outsideCount = dailyAssignments.filter((a) =>
+    const outsideGuardIds = new Set<string>(
+      guards.filter((g) => g.shiftType === 'OUTSIDE').map((g) => g.id)
+    )
+    dailyAssignments.forEach((a) => {
+      if (
+        a.dutyPoint?.name?.toLowerCase().includes('outside deployment') ||
+        a.dutyPoint?.name?.toLowerCase().includes('outside')
+      ) {
+        outsideGuardIds.add(a.guardId)
+      }
+    })
+    const outsideAssignedCount = dailyAssignments.filter((a) =>
       a.dutyPoint?.name?.toLowerCase().includes('outside deployment') || a.dutyPoint?.name?.toLowerCase().includes('outside')
     ).length
-    const campusCount = Math.max(0, dailyAssignments.length - offDutyCount - outsideCount)
+    const campusCount = Math.max(0, dailyAssignments.length - offDutyCount - outsideAssignedCount)
     return {
-      total: guards.length,
+      total: shiftGuards.length,
       filtered: filteredGuards.length,
       dayGuards,
       nightGuards,
       assignedCount: dailyAssignments.length,
       offDutyCount,
-      outsideCount,
+      outsideCount: outsideGuardIds.size,
       campusCount,
     }
   }, [guards, filteredGuards.length, dailyAssignments])
@@ -559,7 +574,14 @@ export default function GuardDirectoryPage() {
     const rows = filteredGuards.map((g) => {
       const assigned = assignmentMap.get(g.id)?.dutyPointName || 'Unassigned'
       const defaultPoint = g.defaultDutyPoint?.name || 'None'
-      const shiftTypeLabel = g.shiftType === 'DAY' ? 'Day Shift' : g.shiftType === 'NIGHT' ? 'Night Shift' : 'Both Shifts'
+      const shiftTypeLabel =
+        g.shiftType === 'DAY'
+          ? 'Day Shift'
+          : g.shiftType === 'NIGHT'
+          ? 'Night Shift'
+          : g.shiftType === 'OUTSIDE'
+          ? 'Outside Deployment'
+          : 'Both Shifts'
       const startDate = g.startDate ? new Date(g.startDate).toLocaleDateString() : 'N/A'
       return [
         `"${g.fullName}"`,
@@ -1204,16 +1226,17 @@ export default function GuardDirectoryPage() {
                   </Label>
                   <Select
                     value={canAssign && (supervisorScope === 'DAY' || supervisorScope === 'NIGHT') ? supervisorScope : shiftTypeFilter}
-                    onValueChange={(val: 'ALL' | 'DAY' | 'NIGHT') => setShiftTypeFilter(val)}
+                    onValueChange={(val: 'ALL' | 'DAY' | 'NIGHT' | 'OUTSIDE') => setShiftTypeFilter(val)}
                     disabled={canAssign && (supervisorScope === 'DAY' || supervisorScope === 'NIGHT')}
                   >
                     <SelectTrigger className="h-9 text-xs sm:text-sm bg-slate-50/70 dark:bg-slate-800/60 font-medium">
                       <SelectValue placeholder="All types..." />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="ALL">All Guards</SelectItem>
+                      <SelectItem value="ALL">All Shift Guards</SelectItem>
                       <SelectItem value="DAY">Day Shift (DS)</SelectItem>
                       <SelectItem value="NIGHT">Night Shift (NS)</SelectItem>
+                      <SelectItem value="OUTSIDE">Outside Deployment</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -1331,7 +1354,7 @@ export default function GuardDirectoryPage() {
                       {selectedGuardIds.size} of {filteredGuards.length} selected
                     </span>
                   ) : (
-                    `Showing ${filteredGuards.length} of ${guards.length} guards`
+                    `Showing ${filteredGuards.length} of ${shiftTypeFilter === 'OUTSIDE' ? guards.filter((g) => g.shiftType === 'OUTSIDE').length : stats.total} guards`
                   )}
                 </span>
 
@@ -1668,7 +1691,7 @@ export default function GuardDirectoryPage() {
                           </span>
                         </td>
                         <td className="py-3 px-4">
-                          {(assignedInfo?.dutyPointName || guard.defaultDutyPoint?.name || '').toLowerCase().includes('outside') ? (
+                          {(guard.shiftType === 'OUTSIDE' || (assignedInfo?.dutyPointName || guard.defaultDutyPoint?.name || '').toLowerCase().includes('outside')) ? (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/60">
                               Outside
                             </span>
@@ -1947,7 +1970,7 @@ export default function GuardDirectoryPage() {
                       <div className="flex justify-between">
                         <span className="text-slate-500 dark:text-slate-400">Shift Type:</span>
                         <span className="font-medium text-slate-900 dark:text-white">
-                          {selectedGuardForDetail.shiftType === 'DAY' ? 'Day Shift' : selectedGuardForDetail.shiftType === 'NIGHT' ? 'Night Shift' : 'Both Shifts'}
+                          {selectedGuardForDetail.shiftType === 'DAY' ? 'Day Shift' : selectedGuardForDetail.shiftType === 'NIGHT' ? 'Night Shift' : selectedGuardForDetail.shiftType === 'OUTSIDE' ? 'Outside Deployment' : 'Both Shifts'}
                         </span>
                       </div>
                       <div className="flex justify-between">
