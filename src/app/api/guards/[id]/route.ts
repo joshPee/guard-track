@@ -115,7 +115,7 @@ export async function DELETE(
     if (existing.status === 'INACTIVE') {
       await prisma.$transaction(async (tx) => {
         await tx.attendanceAudit.deleteMany({
-          where: { attendanceRecord: { guardId: params.id } },
+          where: { record: { guardId: params.id } },
         })
         await tx.attendanceRecord.deleteMany({
           where: { guardId: params.id },
