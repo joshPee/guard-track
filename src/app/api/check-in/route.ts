@@ -133,7 +133,7 @@ export async function GET(req: Request) {
     const earlyDayStart = new Date(dayStart)
     earlyDayStart.setHours(4, 0, 0, 0)
 
-    const [guards, records, assignments, leaves] = await Promise.all([
+    const [guards, assignments, leaves] = await Promise.all([
       prisma.guard.findMany({
         where: {
           status: 'ACTIVE',
@@ -151,18 +151,6 @@ export async function GET(req: Request) {
         },
         orderBy: { fullName: 'asc' },
       }),
-      prisma.attendanceRecord.findMany({
-        where: isOvernightShift
-          ? { shiftId: shift.id, shiftDate }
-          : {
-              shiftId: shift.id,
-              OR: [
-                { shiftDate },
-                { signInTime: { gte: earlyDayStart, lte: dayEnd } },
-              ],
-            },
-        select: { guardId: true, signInTime: true, status: true, minutesLate: true },
-      }),
       prisma.dailyDutyAssignment.findMany({
         where: { shiftId: shift.id, date: { gte: dayStart, lte: dayEnd } },
         include: { dutyPoint: { select: { id: true, name: true } } },
@@ -176,6 +164,23 @@ export async function GET(req: Request) {
         select: { guardId: true, type: true, reason: true },
       }),
     ])
+
+    const dayCutoff = new Date(dayStart)
+    dayCutoff.setHours(18, 0, 0, 0)
+    const records = await prisma.attendanceRecord.findMany({
+      where: isOvernightShift
+        ? { shiftId: shift.id, shiftDate }
+        : {
+            OR: [
+              { shiftId: shift.id, shiftDate },
+              {
+                guardId: { in: guards.map((g) => g.id) },
+                signInTime: { gte: earlyDayStart, lt: dayCutoff },
+              },
+            ],
+          },
+      select: { guardId: true, signInTime: true, status: true, minutesLate: true },
+    })
 
     const recMap = new Map(records.map((r) => [r.guardId, r]))
     const assignMap = new Map(assignments.map((a) => [a.guardId, a.dutyPoint]))

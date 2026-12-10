@@ -251,12 +251,19 @@ export default function AssignmentsPortalPage() {
       // Live check-in status overlay (authenticated attendance API + public kiosk endpoint for today)
       const nextAttMap: Record<string, { inTime: string | null; status: string | null; minutesLate?: number }> = {}
       const todayStr = new Date().toISOString().split('T')[0]
-      const attRes = await fetch(`/api/attendance?date=${selectedDate}&shiftId=${selectedShift}`)
+      const currentShiftObj = shifts.find((s) => s.id === selectedShift)
+      const currentIsDay = currentShiftObj?.name.toLowerCase().includes('day') ?? true
+      const attRes = await fetch(`/api/attendance?date=${selectedDate}`)
       if (attRes.ok) {
         const attData = await attRes.json()
         if (Array.isArray(attData)) {
           attData.forEach((r: any) => {
-            if (r.guardId) {
+            if (!r.guardId) return
+            const matchesExactShift = r.shiftId === selectedShift
+            const signInHour = r.signInTime ? new Date(r.signInTime).getHours() : null
+            const matchesEarlyDay =
+              currentIsDay && signInHour !== null && signInHour >= 4 && signInHour < 18
+            if (matchesExactShift || (matchesEarlyDay && !nextAttMap[r.guardId])) {
               nextAttMap[r.guardId] = {
                 inTime: r.signInTime || null,
                 status: r.status || null,

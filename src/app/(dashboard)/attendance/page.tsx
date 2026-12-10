@@ -318,9 +318,13 @@ export default function AttendancePage() {
     try {
       const dutyPointToUse = bookDutyPointId || selectedGuard.defaultDutyPoint?.id || dutyPoints[0]?.id || ''
 
-      // Determine shift ID based on sign-in time
-      const [hours] = bookTime.split(':').map(Number)
-      const shiftIdForTime = hours >= 6 && hours < 18 ? 'day-shift' : 'night-shift'
+      // Respect guard's shift type or the active shift tab (so early arrivals like 05:49 stay on Day Shift)
+      const shiftIdForTime =
+        selectedGuard.shiftType === 'DAY'
+          ? 'day-shift'
+          : selectedGuard.shiftType === 'NIGHT'
+          ? 'night-shift'
+          : shift || 'day-shift'
 
       const res = await fetch('/api/attendance', {
         method: 'POST',
