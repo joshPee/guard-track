@@ -99,6 +99,17 @@ interface DailyAssignment {
   date: string
 }
 
+function isNonDutyGuard(guard: Pick<Guard, 'excludeFromDuty' | 'designation'>): boolean {
+  if (guard.excludeFromDuty) return true
+  const d = (guard.designation || '').toLowerCase().trim()
+  return (
+    d.includes('2ic') ||
+    d.includes('2 i/c') ||
+    d.includes('snr supervisor') ||
+    d.includes('senior supervisor')
+  )
+}
+
 // POST assignments using the logged-in supervisor session
 async function postDailyAssignments(body: unknown): Promise<Response> {
   return fetch('/api/daily-assignments', {
@@ -396,8 +407,8 @@ export default function GuardDirectoryPage() {
     const scopedType = canAssign && (supervisorScope === 'DAY' || supervisorScope === 'NIGHT') ? supervisorScope : null
 
     return guards.filter((guard) => {
-      // Non-duty staff (e.g. senior supervisors) never appear in assign mode
-      if (assignMode && guard.excludeFromDuty) return false
+      // Non-duty staff (e.g. 2IC, Snr Supervisor, excludeFromDuty) never appear on the directory
+      if (isNonDutyGuard(guard)) return false
 
       // Search matching (name, badge ID, phone)
       const matchesSearch =
@@ -493,7 +504,7 @@ export default function GuardDirectoryPage() {
     }
     const countsByDpId = new Map<string, number>()
     guards.forEach((g) => {
-      if (g.excludeFromDuty || g.shiftType === 'OUTSIDE') return
+      if (isNonDutyGuard(g) || g.shiftType === 'OUTSIDE') return
       const matchesShift = isDay
         ? g.shiftType === 'DAY' || g.shiftType === 'BOTH'
         : g.shiftType === 'NIGHT' || g.shiftType === 'BOTH'
@@ -739,14 +750,15 @@ export default function GuardDirectoryPage() {
 
   // KPI Statistics
   const stats = useMemo(() => {
-    const shiftGuards = guards.filter((g) => g.shiftType !== 'OUTSIDE')
-    const dayGuards = guards.filter((g) => g.shiftType === 'DAY' || g.shiftType === 'BOTH').length
-    const nightGuards = guards.filter((g) => g.shiftType === 'NIGHT' || g.shiftType === 'BOTH').length
+    const dutyGuards = guards.filter((g) => !isNonDutyGuard(g))
+    const shiftGuards = dutyGuards.filter((g) => g.shiftType !== 'OUTSIDE')
+    const dayGuards = dutyGuards.filter((g) => g.shiftType === 'DAY' || g.shiftType === 'BOTH').length
+    const nightGuards = dutyGuards.filter((g) => g.shiftType === 'NIGHT' || g.shiftType === 'BOTH').length
     const offDutyCount = dailyAssignments.filter((a) =>
       a.dutyPoint?.name?.toLowerCase().includes('off duty') || a.dutyPoint?.name?.toLowerCase().includes('off day')
     ).length
     const outsideGuardIds = new Set<string>(
-      guards.filter((g) => g.shiftType === 'OUTSIDE').map((g) => g.id)
+      dutyGuards.filter((g) => g.shiftType === 'OUTSIDE').map((g) => g.id)
     )
     dailyAssignments.forEach((a) => {
       if (
