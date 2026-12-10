@@ -12,6 +12,8 @@ import {
   Copy,
   Check,
   Info,
+  ShieldCheck,
+  IdCard,
 } from 'lucide-react'
 
 export interface GuardCardGuard {
@@ -78,27 +80,22 @@ export function GuardCard({
 
   const lowerDuty = (dutyPointName || '').toLowerCase()
   const isOffDuty = lowerDuty.includes('off duty') || lowerDuty.includes('off day')
-  const isOutside = lowerDuty.includes('outside deployment') || lowerDuty.includes('outside')
+  const isOutside =
+    guard.shiftType === 'OUTSIDE' ||
+    lowerDuty.includes('outside deployment') ||
+    lowerDuty.includes('outside')
 
-  const topAccentClass = excused
-    ? 'bg-violet-500'
-    : isOffDuty
-    ? 'bg-slate-400 dark:bg-slate-600'
-    : isOutside
-    ? 'bg-blue-500'
-    : dutyPointName
-    ? 'bg-emerald-500'
-    : 'bg-slate-200 dark:bg-slate-700'
+  const isAssignedCampus = !!dutyPointName && !excused && !isOffDuty && !isOutside
 
   const avatarRingClass = excused
-    ? 'ring-2 ring-violet-400/80 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
+    ? 'ring-2 ring-violet-500/80 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
     : isOffDuty
-    ? 'ring-1 ring-slate-300 dark:ring-slate-600'
+    ? 'ring-2 ring-slate-300 dark:ring-slate-600 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
     : isOutside
-    ? 'ring-2 ring-blue-400/80 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
-    : dutyPointName
-    ? 'ring-2 ring-emerald-400/80 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
-    : 'ring-1 ring-slate-200 dark:ring-slate-700'
+    ? 'ring-2 ring-sky-500/80 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
+    : isAssignedCampus
+    ? 'ring-2 ring-emerald-500/90 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
+    : 'ring-2 ring-slate-200 dark:ring-slate-700 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
 
   const showShiftBadge =
     !isOutside &&
@@ -120,18 +117,32 @@ export function GuardCard({
     }
   }
 
-  const renderStatusStrip = () => {
-    if (topSlot) return topSlot
+  const renderDutyPostHeader = () => {
+    if (topSlot) {
+      return (
+        <div className="px-3.5 py-2.5 bg-emerald-50/60 dark:bg-emerald-950/25 border-l-4 border-l-emerald-600 border-b border-emerald-100/80 dark:border-emerald-900/40">
+          {topSlot}
+        </div>
+      )
+    }
 
     if (excused) {
       const label = `Excused${excuseReason ? ` — ${excuseReason}` : ''}`
       return (
         <div
           title={label}
-          className="w-full inline-flex items-center gap-1.5 bg-violet-50/90 dark:bg-violet-950/40 border border-violet-200/80 dark:border-violet-800/70 px-2.5 py-1.5 rounded-xl text-violet-700 dark:text-violet-300"
+          className="px-3.5 py-2.5 bg-violet-50/90 dark:bg-violet-950/35 border-l-4 border-l-violet-600 border-b border-violet-100/80 dark:border-violet-900/40 flex items-center justify-between gap-2"
         >
-          <CalendarCheck className="h-3.5 w-3.5 text-violet-500 shrink-0" />
-          <span className="font-semibold text-xs truncate">{label}</span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <CalendarCheck className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400 shrink-0" />
+            <span className="font-semibold text-xs text-violet-900 dark:text-violet-200 truncate">
+              {label}
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-violet-700 text-white text-[10px] font-semibold shrink-0">
+            <ShieldCheck className="w-3 h-3" />
+            Excused
+          </span>
         </div>
       )
     }
@@ -140,10 +151,17 @@ export function GuardCard({
       return (
         <div
           title="Off Duty (Day Off)"
-          className="w-full inline-flex items-center gap-1.5 bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700 px-2.5 py-1.5 rounded-xl text-slate-600 dark:text-slate-300"
+          className="px-3.5 py-2.5 bg-slate-100/80 dark:bg-slate-800/70 border-l-4 border-l-slate-400 border-b border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between gap-2"
         >
-          <Moon className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-          <span className="font-semibold text-xs truncate">Off Duty (Day Off)</span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Moon className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+            <span className="font-semibold text-xs text-slate-700 dark:text-slate-200 truncate">
+              Off Duty (Day Off)
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-600 text-white text-[10px] font-semibold shrink-0">
+            Off Duty
+          </span>
         </div>
       )
     }
@@ -152,10 +170,18 @@ export function GuardCard({
       return (
         <div
           title={dutyPointName || 'Outside Deployment'}
-          className="w-full inline-flex items-center gap-1.5 bg-blue-50/90 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/70 px-2.5 py-1.5 rounded-xl text-blue-700 dark:text-blue-300"
+          className="px-3.5 py-2.5 bg-sky-50/90 dark:bg-sky-950/35 border-l-4 border-l-sky-600 border-b border-sky-100/80 dark:border-sky-900/40 flex items-center justify-between gap-2"
         >
-          <Building2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-          <span className="font-semibold text-xs truncate">Outside Deployment</span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Building2 className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+            <span className="font-semibold text-xs text-sky-900 dark:text-sky-200 truncate">
+              Outside Deployment
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-700 text-white text-[10px] font-semibold shrink-0">
+            <ShieldCheck className="w-3 h-3" />
+            External
+          </span>
         </div>
       )
     }
@@ -164,10 +190,18 @@ export function GuardCard({
       return (
         <div
           title={dutyPointName}
-          className="w-full inline-flex items-center gap-1.5 bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/70 px-2.5 py-1.5 rounded-xl text-emerald-800 dark:text-emerald-300"
+          className="px-3.5 py-2.5 bg-emerald-50/90 dark:bg-emerald-950/35 border-l-4 border-l-emerald-600 border-b border-emerald-100/80 dark:border-emerald-900/40 flex items-center justify-between gap-2"
         >
-          <MapPin className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          <span className="font-semibold text-xs truncate">{dutyPointName}</span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <MapPin className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+            <span className="font-semibold text-xs sm:text-[13px] text-emerald-950 dark:text-emerald-100 truncate">
+              {dutyPointName}
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-semibold shrink-0">
+            <ShieldCheck className="w-3 h-3" />
+            Assigned Post
+          </span>
         </div>
       )
     }
@@ -176,10 +210,17 @@ export function GuardCard({
     return (
       <div
         title={fallbackText}
-        className="w-full inline-flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/60 border border-dashed border-slate-300 dark:border-slate-700 px-2.5 py-1.5 rounded-xl text-slate-500 dark:text-slate-400"
+        className="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/50 border-l-4 border-l-slate-300 dark:border-l-slate-600 border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2"
       >
-        <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-        <span className="font-medium text-xs truncate">{fallbackText}</span>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+          <span className="font-medium text-xs text-slate-600 dark:text-slate-300 truncate">
+            {fallbackText}
+          </span>
+        </div>
+        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-semibold shrink-0">
+          Unassigned
+        </span>
       </div>
     )
   }
@@ -191,61 +232,71 @@ export function GuardCard({
       className="w-full h-full object-cover object-top"
     />
   ) : (
-    <span className="font-bold text-xs text-slate-600 dark:text-slate-300 tracking-wider">
+    <span className="font-bold text-sm text-emerald-800 dark:text-emerald-200 tracking-wider">
       {getGuardInitials(guard.fullName)}
     </span>
   )
 
   return (
     <Card
-      className={`group relative border shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 bg-white dark:bg-slate-900/95 rounded-2xl overflow-hidden flex flex-col justify-between ${
+      className={`group relative border shadow-sm hover:shadow-md transition-all duration-200 bg-white dark:bg-slate-900 rounded-2xl overflow-hidden flex flex-col justify-between ${
         selected
-          ? 'border-blue-500 ring-2 ring-blue-500/40 bg-blue-50/20 dark:bg-blue-950/25'
+          ? 'border-emerald-600 ring-2 ring-emerald-500/35 bg-emerald-50/15 dark:bg-emerald-950/20'
           : modified
           ? 'border-amber-400 ring-2 ring-amber-300/40 dark:border-amber-600 dark:ring-amber-800/40'
-          : 'border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+          : 'border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700'
       }`}
     >
-      {/* Subtle Top Status Accent Bar */}
-      <div className={`h-1 w-full ${topAccentClass}`} />
+      {/* A. Duty Post Header */}
+      {renderDutyPostHeader()}
 
-      <CardContent className="p-3.5 space-y-3 flex-1 flex flex-col justify-between">
-        {/* Duty Point Pill or Assign Dropdown */}
-        <div>{renderStatusStrip()}</div>
+      <CardContent className="p-0 flex-1 flex flex-col justify-between">
+        {/* B. Guard Profile Section */}
+        <div className="px-4 py-3.5 flex items-center gap-3.5">
+          {/* Circular Avatar with Status Check Dot */}
+          <div className="relative shrink-0">
+            {onOpenDetail ? (
+              <button
+                type="button"
+                onClick={onOpenDetail}
+                className={`w-14 h-14 rounded-full overflow-hidden bg-emerald-50 dark:bg-slate-800 flex items-center justify-center cursor-pointer transition-transform duration-200 group-hover:scale-105 ${avatarRingClass}`}
+                title="View guard details"
+              >
+                {avatarContent}
+              </button>
+            ) : (
+              <div
+                className={`w-14 h-14 rounded-full overflow-hidden bg-emerald-50 dark:bg-slate-800 flex items-center justify-center ${avatarRingClass}`}
+              >
+                {avatarContent}
+              </div>
+            )}
 
-        {/* Guard Identity Row */}
-        <div className="flex items-center gap-3">
-          {onOpenDetail ? (
-            <button
-              type="button"
-              onClick={onOpenDetail}
-              className={`relative w-12 h-12 rounded-full overflow-hidden bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-700 shrink-0 flex items-center justify-center cursor-pointer transition-transform duration-200 group-hover:scale-105 ${avatarRingClass}`}
-              title="View guard details"
-            >
-              {avatarContent}
-            </button>
-          ) : (
-            <div
-              className={`relative w-12 h-12 rounded-full overflow-hidden bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-700 shrink-0 flex items-center justify-center ${avatarRingClass}`}
-            >
-              {avatarContent}
-            </div>
-          )}
+            {isAssignedCampus && (
+              <span
+                className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center ring-2 ring-white dark:ring-slate-900 shadow-xs"
+                title="Assigned to active post"
+              >
+                <Check className="w-2.5 h-2.5 stroke-[3]" />
+              </span>
+            )}
+          </div>
 
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex items-start justify-between gap-1.5">
+          {/* Name, Badge ID, Shift & Designation */}
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex items-start justify-between gap-2">
               {onOpenDetail ? (
                 <button
                   type="button"
                   onClick={onOpenDetail}
-                  className="text-left font-semibold text-sm text-slate-900 dark:text-white line-clamp-1 group-hover:text-blue-600 dark:group-hover:text-blue-400 hover:underline transition-colors cursor-pointer"
+                  className="text-left font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white leading-snug line-clamp-1 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 hover:underline transition-colors cursor-pointer"
                   title={guard.fullName}
                 >
                   {guard.fullName}
                 </button>
               ) : (
                 <h3
-                  className="font-semibold text-sm text-slate-900 dark:text-white line-clamp-1 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors"
+                  className="font-bold text-sm sm:text-[15px] text-slate-900 dark:text-white leading-snug line-clamp-1 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors"
                   title={guard.fullName}
                 >
                   {guard.fullName}
@@ -254,44 +305,48 @@ export function GuardCard({
 
               {selectable && onToggleSelect && (
                 <label
-                  className="flex items-center justify-center p-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                  className="relative inline-flex items-center justify-center cursor-pointer shrink-0 p-0.5"
                   title={selected ? 'Deselect guard' : 'Select guard for batch action'}
                 >
                   <input
                     type="checkbox"
                     checked={selected}
                     onChange={onToggleSelect}
-                    className="w-4 h-4 rounded text-blue-600 border-slate-300 dark:border-slate-700 focus:ring-blue-500 cursor-pointer"
+                    className="peer sr-only"
                   />
+                  <span className="w-5 h-5 rounded-md border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 peer-checked:bg-emerald-600 peer-checked:border-emerald-600 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500/40 flex items-center justify-center transition-colors">
+                    {selected && <Check className="w-3.5 h-3.5 text-white stroke-[3]" />}
+                  </span>
                 </label>
               )}
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-mono text-[11px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100/90 dark:bg-slate-800 px-1.5 py-0.5 rounded-md">
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+                <IdCard className="w-3 h-3 text-slate-400" />
                 {guard.badgeId}
               </span>
 
               {showShiftBadge && (
                 <span
-                  className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                  className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md ${
                     guard.shiftType === 'DAY'
-                      ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
                       : guard.shiftType === 'NIGHT'
-                      ? 'bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300'
-                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                      ? 'bg-indigo-950 text-white dark:bg-purple-950/80 dark:text-purple-200'
+                      : 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
                   }`}
                 >
                   {guard.shiftType === 'DAY' ? (
                     <>
-                      <Sun className="w-2.5 h-2.5" /> Day
+                      <Sun className="w-3 h-3" /> Day Shift
                     </>
                   ) : guard.shiftType === 'NIGHT' ? (
                     <>
-                      <Moon className="w-2.5 h-2.5" /> Night
+                      <Moon className="w-3 h-3" /> Night Shift
                     </>
                   ) : (
-                    'Both'
+                    'Both Shifts'
                   )}
                 </span>
               )}
@@ -305,18 +360,26 @@ export function GuardCard({
               {attendanceStatus && !isOffDuty && !excused && !isOutside && (
                 attendanceStatus.inTime ? (
                   <span
-                    className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                    className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
                       attendanceStatus.status === 'LATE'
                         ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                         : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
                     }`}
-                    title={attendanceStatus.status === 'LATE' && attendanceStatus.minutesLate ? `${attendanceStatus.minutesLate}m late` : 'Checked in'}
+                    title={
+                      attendanceStatus.status === 'LATE' && attendanceStatus.minutesLate
+                        ? `${attendanceStatus.minutesLate}m late`
+                        : 'Checked in'
+                    }
                   >
-                    <span className={`w-1.5 h-1.5 rounded-full ${attendanceStatus.status === 'LATE' ? 'bg-amber-500' : 'bg-emerald-500'}`} />
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        attendanceStatus.status === 'LATE' ? 'bg-amber-500' : 'bg-emerald-500'
+                      }`}
+                    />
                     In {new Date(attendanceStatus.inTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                     <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
                     Not In
                   </span>
@@ -326,51 +389,64 @@ export function GuardCard({
           </div>
         </div>
 
-        {/* Footer: Phone Action Bar */}
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5">
+        {/* C. Contact and Action Section */}
+        <div className="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/40 dark:bg-slate-900/50 flex items-center justify-between gap-2">
           {guard.phone ? (
             <>
-              <a
-                href={`tel:${guard.phone}`}
-                className="flex-1 flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors min-w-0"
-                title="Click to call guard"
-              >
-                <div className="flex items-center gap-1.5 font-mono text-xs truncate">
-                  <Phone className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span className="truncate">{guard.phone}</span>
-                </div>
-                <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0 ml-1">
-                  Call →
+              <div className="flex items-center gap-2 min-w-0">
+                <Phone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span className="font-mono text-xs sm:text-[13px] font-medium text-slate-700 dark:text-slate-200 truncate">
+                  {guard.phone}
                 </span>
-              </a>
-              <button
-                type="button"
-                onClick={handleCopyPhone}
-                className="p-1.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors shrink-0"
-                title={copiedPhone ? 'Copied!' : 'Copy phone number'}
-              >
-                {copiedPhone ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5" />
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <a
+                  href={`tel:${guard.phone}`}
+                  className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs font-semibold shadow-xs transition-all"
+                  title="Call guard"
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>Call</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopyPhone}
+                  className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center transition-colors cursor-pointer"
+                  title={copiedPhone ? 'Copied!' : 'Copy phone number'}
+                >
+                  {copiedPhone ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                </button>
+                {onOpenDetail && (
+                  <button
+                    type="button"
+                    onClick={onOpenDetail}
+                    className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center transition-colors cursor-pointer"
+                    title="Guard details"
+                  >
+                    <Info className="w-3.5 h-3.5" />
+                  </button>
                 )}
-              </button>
+              </div>
             </>
           ) : (
-            <div className="flex-1 text-center text-[11px] text-slate-400 italic py-1">
-              No phone on file
-            </div>
-          )}
-
-          {onOpenDetail && (
-            <button
-              type="button"
-              onClick={onOpenDetail}
-              className="p-1.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors shrink-0"
-              title="Guard details"
-            >
-              <Info className="w-3.5 h-3.5" />
-            </button>
+            <>
+              <span className="text-xs text-slate-400 italic">No phone on file</span>
+              {onOpenDetail && (
+                <button
+                  type="button"
+                  onClick={onOpenDetail}
+                  className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  title="Guard details"
+                >
+                  <Info className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </>
           )}
         </div>
       </CardContent>

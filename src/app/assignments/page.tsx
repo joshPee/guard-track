@@ -1317,21 +1317,24 @@ export default function AssignmentsPortalPage() {
         {/* Content Section: Skeletons, Empty State, Table, or Card Grid (screen only) */}
         <div className={`print:hidden transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {Array.from({ length: 8 }).map((_, i) => (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
-                className="p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-3"
+                className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden"
               >
-                <Skeleton className="h-7 w-full rounded-xl" />
-                <div className="flex items-center gap-3">
-                  <Skeleton className="h-12 w-12 rounded-full shrink-0" />
-                  <div className="space-y-1.5 flex-1">
+                <Skeleton className="h-9 w-full rounded-none" />
+                <div className="p-4 flex items-center gap-3.5">
+                  <Skeleton className="h-14 w-14 rounded-full shrink-0" />
+                  <div className="space-y-2 flex-1">
                     <Skeleton className="h-4 w-3/4" />
-                    <Skeleton className="h-3 w-16" />
+                    <Skeleton className="h-4 w-1/2" />
                   </div>
                 </div>
-                <Skeleton className="h-8 w-full rounded-lg" />
+                <div className="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-8 w-28 rounded-lg" />
+                </div>
               </div>
             ))}
           </div>
@@ -1507,7 +1510,7 @@ export default function AssignmentsPortalPage() {
                     </div>
                   </button>
                   {!isCollapsed && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                       {assignments.map((assignment) => renderAssignmentCard(assignment))}
                     </div>
                   )}
@@ -1517,7 +1520,7 @@ export default function AssignmentsPortalPage() {
           </div>
         ) : (
           /* Flat List View */
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {filteredAssignments.map((assignment) => renderAssignmentCard(assignment))}
           </div>
         )}
