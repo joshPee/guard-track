@@ -46,6 +46,9 @@ import {
   Loader2,
   History,
   AlertTriangle,
+  ClipboardList,
+  ShieldAlert,
+  Trash2,
 } from 'lucide-react'
 import { PortalNavbar } from '@/components/PortalNavbar'
 import { GuardCard } from '@/components/GuardCard'
@@ -138,6 +141,31 @@ export default function GuardDirectoryPage() {
   const [saving, setSaving] = useState(false)
   const [copyingYesterday, setCopyingYesterday] = useState(false)
 
+  // Shift Briefing Note & Incident Log State
+  const [shiftNote, setShiftNote] = useState('')
+  const [noteDraft, setNoteDraft] = useState('')
+  const [savingNote, setSavingNote] = useState(false)
+  const [showBriefingBox, setShowBriefingBox] = useState(false)
+  const [incidents, setIncidents] = useState<
+    Array<{
+      id: string
+      dutyPointName: string | null
+      guardName: string | null
+      severity: string
+      summary: string
+      reportedBy: string | null
+      createdAt: string
+    }>
+  >([])
+  const [incidentModalOpen, setIncidentModalOpen] = useState(false)
+  const [incidentForm, setIncidentForm] = useState({
+    dutyPointName: '',
+    guardName: '',
+    severity: 'INFO' as 'INFO' | 'WARNING' | 'CRITICAL',
+    summary: '',
+  })
+  const [savingIncident, setSavingIncident] = useState(false)
+
   // Batch Multi-Select State
   const [selectedGuardIds, setSelectedGuardIds] = useState<Set<string>>(new Set())
   const [batchDutyPointId, setBatchDutyPointId] = useState<string>('')
@@ -215,6 +243,93 @@ export default function GuardDirectoryPage() {
     }
   }, [selectedDate, selectedShift, fetchDailyAssignments])
 
+  // Fetch shift briefing note & incident log for selected date & shift
+  const fetchNotesAndIncidents = useCallback(async () => {
+    if (!selectedDate || !selectedShift) return
+    try {
+      const [noteRes, incRes] = await Promise.all([
+        fetch(`/api/shift-notes?date=${selectedDate}&shiftId=${selectedShift}`, { cache: 'no-store' }),
+        fetch(`/api/incidents?date=${selectedDate}&shiftId=${selectedShift}`, { cache: 'no-store' }),
+      ])
+      if (noteRes.ok) {
+        const noteData = await noteRes.json()
+        setShiftNote(noteData?.note || '')
+        setNoteDraft(noteData?.note || '')
+      }
+      if (incRes.ok) {
+        const incData = await incRes.json()
+        setIncidents(Array.isArray(incData) ? incData : [])
+      }
+    } catch {
+      // Ignore transient fetch errors
+    }
+  }, [selectedDate, selectedShift])
+
+  useEffect(() => {
+    fetchNotesAndIncidents()
+  }, [fetchNotesAndIncidents])
+
+  const saveShiftNote = async () => {
+    if (!selectedDate || !selectedShift) return
+    setSavingNote(true)
+    try {
+      const res = await fetch('/api/shift-notes', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: selectedDate, shiftId: selectedShift, note: noteDraft }),
+      })
+      if (!res.ok) throw new Error('Failed to save note')
+      const saved = await res.json()
+      setShiftNote(saved.note || '')
+      setNoteDraft(saved.note || '')
+      toast.success(saved.note ? 'Shift briefing note saved!' : 'Shift briefing note cleared.')
+    } catch {
+      toast.error('Could not save shift briefing note.')
+    } finally {
+      setSavingNote(false)
+    }
+  }
+
+  const submitIncident = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedDate || !selectedShift || !incidentForm.summary.trim()) return
+    setSavingIncident(true)
+    try {
+      const res = await fetch('/api/incidents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          date: selectedDate,
+          shiftId: selectedShift,
+          dutyPointName: incidentForm.dutyPointName || null,
+          guardName: incidentForm.guardName || null,
+          severity: incidentForm.severity,
+          summary: incidentForm.summary,
+        }),
+      })
+      if (!res.ok) throw new Error('Failed to log incident')
+      setIncidentForm({ dutyPointName: '', guardName: '', severity: 'INFO', summary: '' })
+      setIncidentModalOpen(false)
+      toast.success('Incident logged for this shift.')
+      await fetchNotesAndIncidents()
+    } catch {
+      toast.error('Failed to log incident.')
+    } finally {
+      setSavingIncident(false)
+    }
+  }
+
+  const deleteIncident = async (id: string) => {
+    try {
+      const res = await fetch(`/api/incidents?id=${id}`, { method: 'DELETE' })
+      if (!res.ok) throw new Error('Failed to delete')
+      setIncidents((prev) => prev.filter((x) => x.id !== id))
+      toast.success('Incident removed.')
+    } catch {
+      toast.error('Could not delete incident.')
+    }
+  }
+
   // Time-of-day greeting for the signed-in supervisor
   useEffect(() => {
     const hour = new Date().getHours()
@@ -247,7 +362,7 @@ export default function GuardDirectoryPage() {
         })
         setExcusedMap(map)
       })
-      .catch(() => {})
+      .catch(() => { })
     return () => {
       cancelled = true
     }
@@ -296,8 +411,8 @@ export default function GuardDirectoryPage() {
       const matchesShiftType = scopedType
         ? guard.shiftType === scopedType || guard.shiftType === 'BOTH'
         : shiftTypeFilter === 'ALL'
-        ? guard.shiftType !== 'OUTSIDE'
-        : guard.shiftType === shiftTypeFilter
+          ? guard.shiftType !== 'OUTSIDE'
+          : guard.shiftType === shiftTypeFilter
 
       // Duty point filter
       const assigned = assignmentMap.get(guard.id)
@@ -659,10 +774,10 @@ export default function GuardDirectoryPage() {
         g.shiftType === 'DAY'
           ? 'Day Shift'
           : g.shiftType === 'NIGHT'
-          ? 'Night Shift'
-          : g.shiftType === 'OUTSIDE'
-          ? 'Outside Deployment'
-          : 'Both Shifts'
+            ? 'Night Shift'
+            : g.shiftType === 'OUTSIDE'
+              ? 'Outside Deployment'
+              : 'Both Shifts'
       const startDate = g.startDate ? new Date(g.startDate).toLocaleDateString() : 'N/A'
       return [
         `"${g.fullName}"`,
@@ -1128,11 +1243,10 @@ export default function GuardDirectoryPage() {
               onClick={toggleAssignMode}
               variant={assignMode ? 'destructive' : 'default'}
               size="sm"
-              className={`text-xs font-bold gap-1.5 shadow-xs ${
-                assignMode
-                  ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                  : 'bg-blue-600 hover:bg-blue-700 text-white'
-              }`}
+              className={`text-xs font-bold gap-1.5 shadow-xs ${assignMode
+                ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                : 'bg-blue-600 hover:bg-blue-700 text-white'
+                }`}
             >
               <Shield className="w-3.5 h-3.5" />
               <span>{assignMode ? 'Exit Assign Mode' : '⚡ Assign Mode'}</span>
@@ -1148,6 +1262,26 @@ export default function GuardDirectoryPage() {
                 <span>Swap Posts</span>
               </Button>
             )}
+            <Button
+              onClick={() => setShowBriefingBox((v) => !v)}
+              variant="secondary"
+              size="sm"
+              className="bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-semibold gap-1.5"
+              title="Edit Shift Briefing Note"
+            >
+              <ClipboardList className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{shiftNote ? 'Briefing Note' : 'Add Note'}</span>
+            </Button>
+            <Button
+              onClick={() => setIncidentModalOpen(true)}
+              variant="secondary"
+              size="sm"
+              className="bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 border border-rose-400/30 text-xs font-semibold gap-1.5"
+              title="Log a shift incident or occurrence"
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Log Incident{incidents.length > 0 ? ` (${incidents.length})` : ''}</span>
+            </Button>
             <Button
               onClick={exportCSV}
               variant="secondary"
@@ -1470,11 +1604,10 @@ export default function GuardDirectoryPage() {
                   <button
                     type="button"
                     onClick={() => setViewMode('grid')}
-                    className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-all ${
-                      viewMode === 'grid'
-                        ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                    }`}
+                    className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-all ${viewMode === 'grid'
+                      ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                      }`}
                     title="Grid Card View"
                   >
                     <LayoutGrid className="w-4 h-4" />
@@ -1482,11 +1615,10 @@ export default function GuardDirectoryPage() {
                   <button
                     type="button"
                     onClick={() => setViewMode('table')}
-                    className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-all ${
-                      viewMode === 'table'
-                        ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                    }`}
+                    className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-all ${viewMode === 'table'
+                      ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                      }`}
                     title="Compact Table View"
                   >
                     <List className="w-4 h-4" />
@@ -1496,6 +1628,101 @@ export default function GuardDirectoryPage() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Shift Briefing Note & Incident Log Panel */}
+        {(showBriefingBox || shiftNote || incidents.length > 0) && (
+          <div className="print:hidden space-y-3">
+            {(showBriefingBox || shiftNote) && (
+              <div className="rounded-2xl bg-white dark:bg-slate-900/95 border border-slate-200/80 dark:border-slate-800 shadow-xs p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
+                    <ClipboardList className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <span>Shift Briefing Note ({selectedShiftObj?.name || 'Shift'})</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      onClick={saveShiftNote}
+                      disabled={savingNote || noteDraft.trim() === shiftNote.trim()}
+                      className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1"
+                    >
+                      <Save className="w-3 h-3" />
+                      {savingNote ? 'Saving...' : 'Save Note'}
+                    </Button>
+                    {showBriefingBox && (
+                      <button
+                        type="button"
+                        onClick={() => setShowBriefingBox(false)}
+                        className="text-xs text-slate-400 hover:text-slate-600"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <textarea
+                  rows={2}
+                  value={noteDraft}
+                  onChange={(e) => setNoteDraft(e.target.value)}
+                  placeholder="Add handover or operational briefing notes for this shift (visible on /assignments)..."
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                />
+              </div>
+            )}
+
+            {incidents.length > 0 && (
+              <div className="rounded-2xl bg-white dark:bg-slate-900/95 border border-slate-200/80 dark:border-slate-800 shadow-xs p-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
+                    <ShieldAlert className="w-4 h-4 text-rose-500" />
+                    <span>Logged Incidents ({incidents.length})</span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {incidents.map((inc) => (
+                    <div
+                      key={inc.id}
+                      className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 text-xs flex items-start justify-between gap-2"
+                    >
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                              inc.severity === 'CRITICAL'
+                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                                : inc.severity === 'WARNING'
+                                ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                                : 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+                            }`}
+                          >
+                            {inc.severity}
+                          </span>
+                          {inc.dutyPointName && (
+                            <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
+                              {inc.dutyPointName}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-slate-600 dark:text-slate-300">{inc.summary}</p>
+                        {inc.guardName && (
+                          <p className="text-[10px] text-slate-400">Guard: {inc.guardName}</p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => deleteIncident(inc.id)}
+                        className="p-1 rounded text-slate-400 hover:text-rose-600 shrink-0"
+                        title="Remove incident"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Operational Statistics */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 print:grid-cols-4">
@@ -1564,20 +1791,20 @@ export default function GuardDirectoryPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-slate-200/80 dark:border-slate-800 shadow-xs hover:shadow-sm transition-all bg-white dark:bg-slate-900/95 rounded-2xl">
-            <CardContent className="p-4 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Off Duty</p>
-                <p className="text-2xl font-bold text-slate-700 dark:text-slate-300 tracking-tight tabular-nums mt-0.5">
-                  {stats.offDutyCount}
-                </p>
-                <p className="text-[11px] text-slate-400 mt-0.5">Scheduled day off</p>
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0">
-                <Moon className="w-5 h-5" />
-              </div>
-            </CardContent>
-          </Card>
+            <Card className="border-slate-200/80 dark:border-slate-800 shadow-xs hover:shadow-sm transition-all bg-white dark:bg-slate-900/95 rounded-2xl">
+              <CardContent className="p-4 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Off Duty</p>
+                  <p className="text-2xl font-bold text-slate-700 dark:text-slate-300 tracking-tight tabular-nums mt-0.5">
+                    {stats.offDutyCount}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Scheduled day off</p>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0">
+                  <Moon className="w-5 h-5" />
+                </div>
+              </CardContent>
+            </Card>
         </div>
 
         {/* Content Section: Skeletons, Empty State, Grid or Table */}
@@ -1670,13 +1897,12 @@ export default function GuardDirectoryPage() {
                     return (
                       <tr
                         key={guard.id}
-                        className={`hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors ${
-                          isSelected
-                            ? 'bg-blue-50/70 dark:bg-blue-950/40'
-                            : isModified
+                        className={`hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors ${isSelected
+                          ? 'bg-blue-50/70 dark:bg-blue-950/40'
+                          : isModified
                             ? 'bg-amber-50/40 dark:bg-amber-950/20'
                             : ''
-                        }`}
+                          }`}
                       >
                         <td className="py-3 px-3 text-center">
                           <input
@@ -1707,8 +1933,8 @@ export default function GuardDirectoryPage() {
                                       {dp.id === 'off-duty' || dp.name.toLowerCase().includes('off duty')
                                         ? `🌙 ${dp.name}`
                                         : dp.id === 'outside-deployment' || dp.name.toLowerCase().includes('outside')
-                                        ? `🌐 ${dp.name}`
-                                        : dp.name}
+                                          ? `🌐 ${dp.name}`
+                                          : dp.name}
                                     </SelectItem>
                                   ))}
                                 </SelectContent>
@@ -1722,11 +1948,10 @@ export default function GuardDirectoryPage() {
                                     updateAssignment(guard.id, currentDraftVal === offDutyDp.id ? 'unassigned' : offDutyDp.id)
                                   }
                                 }}
-                                className={`h-8 px-2 text-xs font-semibold shrink-0 ${
-                                  currentDraftVal === offDutyDp?.id
-                                    ? 'bg-slate-800 text-white dark:bg-slate-700'
-                                    : 'text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
-                                }`}
+                                className={`h-8 px-2 text-xs font-semibold shrink-0 ${currentDraftVal === offDutyDp?.id
+                                  ? 'bg-slate-800 text-white dark:bg-slate-700'
+                                  : 'text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                                  }`}
                                 title={currentDraftVal === offDutyDp?.id ? 'Guard is Off Duty' : 'Mark Off Duty'}
                               >
                                 <Moon className="w-3 h-3" />
@@ -1734,40 +1959,40 @@ export default function GuardDirectoryPage() {
                             </div>
                           ) : assignedInfo ? (
                             <div className="flex flex-wrap items-center gap-1.5">
-                            {(() => {
-                              const isOffDuty = assignedInfo.dutyPointName.toLowerCase().includes('off duty')
-                              const isOutside = assignedInfo.dutyPointName.toLowerCase().includes('outside')
-                              if (isOffDuty) {
+                              {(() => {
+                                const isOffDuty = assignedInfo.dutyPointName.toLowerCase().includes('off duty')
+                                const isOutside = assignedInfo.dutyPointName.toLowerCase().includes('outside')
+                                if (isOffDuty) {
+                                  return (
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 font-semibold text-xs">
+                                      <Moon className="w-3 h-3 text-slate-500" />
+                                      Off Duty
+                                    </span>
+                                  )
+                                }
+                                if (isOutside) {
+                                  return (
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/80 font-semibold text-xs">
+                                      <Building2 className="w-3 h-3 text-blue-600" />
+                                      Outside Deployment
+                                    </span>
+                                  )
+                                }
                                 return (
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 font-semibold text-xs">
-                                    <Moon className="w-3 h-3 text-slate-500" />
-                                    Off Duty
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60 font-semibold text-xs">
+                                    <MapPin className="w-3 h-3 text-emerald-600" />
+                                    {assignedInfo.dutyPointName}
                                   </span>
                                 )
-                              }
-                              if (isOutside) {
-                                return (
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/80 font-semibold text-xs">
-                                    <Building2 className="w-3 h-3 text-blue-600" />
-                                    Outside Deployment
-                                  </span>
-                                )
-                              }
-                              return (
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60 font-semibold text-xs">
-                                  <MapPin className="w-3 h-3 text-emerald-600" />
-                                  {assignedInfo.dutyPointName}
+                              })()}
+                              {excusedMap[guard.id] && (
+                                <span
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-semibold text-[11px]"
+                                  title={excusedMap[guard.id].reason || 'Approved excuse'}
+                                >
+                                  {excusedMap[guard.id].type === 'EXCUSED' ? '🤒' : '🏥'} Excused
                                 </span>
-                              )
-                            })()}
-                            {excusedMap[guard.id] && (
-                              <span
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-semibold text-[11px]"
-                                title={excusedMap[guard.id].reason || 'Approved excuse'}
-                              >
-                                {excusedMap[guard.id].type === 'EXCUSED' ? '🤒' : '🏥'} Excused
-                              </span>
-                            )}
+                              )}
                             </div>
                           ) : excusedMap[guard.id] ? (
                             <span
@@ -1825,13 +2050,12 @@ export default function GuardDirectoryPage() {
                             </span>
                           ) : (
                             <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                guard.shiftType === 'DAY'
-                                  ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
-                                  : guard.shiftType === 'NIGHT'
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${guard.shiftType === 'DAY'
+                                ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+                                : guard.shiftType === 'NIGHT'
                                   ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300'
                                   : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                              }`}
+                                }`}
                             >
                               {guard.shiftType === 'DAY' ? 'Day (DS)' : guard.shiftType === 'NIGHT' ? 'Night (NS)' : 'Both'}
                             </span>
@@ -1890,8 +2114,8 @@ export default function GuardDirectoryPage() {
                             {dp.id === 'off-duty' || dp.name.toLowerCase().includes('off duty')
                               ? `🌙 ${dp.name}`
                               : dp.id === 'outside-deployment' || dp.name.toLowerCase().includes('outside')
-                              ? `🌐 ${dp.name}`
-                              : dp.name}
+                                ? `🌐 ${dp.name}`
+                                : dp.name}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -1905,11 +2129,10 @@ export default function GuardDirectoryPage() {
                           updateAssignment(guard.id, currentDraftVal === offDutyDp.id ? 'unassigned' : offDutyDp.id)
                         }
                       }}
-                      className={`h-9 px-2 text-xs font-semibold shrink-0 ${
-                        currentDraftVal === offDutyDp?.id
-                          ? 'bg-slate-800 text-white dark:bg-slate-700'
-                          : 'text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
-                      }`}
+                      className={`h-9 px-2 text-xs font-semibold shrink-0 ${currentDraftVal === offDutyDp?.id
+                        ? 'bg-slate-800 text-white dark:bg-slate-700'
+                        : 'text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                        }`}
                       title={currentDraftVal === offDutyDp?.id ? 'Guard is Off Duty' : 'Mark Off Duty'}
                     >
                       <Moon className="w-3.5 h-3.5" />
@@ -1985,8 +2208,8 @@ export default function GuardDirectoryPage() {
                         {dp.id === 'off-duty' || dp.name.toLowerCase().includes('off duty')
                           ? `🌙 ${dp.name}`
                           : dp.id === 'outside-deployment' || dp.name.toLowerCase().includes('outside')
-                          ? `🌐 ${dp.name}`
-                          : dp.name}
+                            ? `🌐 ${dp.name}`
+                            : dp.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -2030,6 +2253,102 @@ export default function GuardDirectoryPage() {
             </div>
           </div>
         )}
+
+        {/* Log Incident Modal */}
+        <Dialog open={incidentModalOpen} onOpenChange={setIncidentModalOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-base">
+                <ShieldAlert className="w-4 h-4 text-rose-500" />
+                Log Shift Incident / Occurrence
+              </DialogTitle>
+            </DialogHeader>
+            <form onSubmit={submitIncident} className="space-y-3.5 mt-2">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs font-semibold">Severity</Label>
+                  <Select
+                    value={incidentForm.severity}
+                    onValueChange={(val: 'INFO' | 'WARNING' | 'CRITICAL') =>
+                      setIncidentForm((f) => ({ ...f, severity: val }))
+                    }
+                  >
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="INFO">Info / Routine</SelectItem>
+                      <SelectItem value="WARNING">Warning</SelectItem>
+                      <SelectItem value="CRITICAL">Critical</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs font-semibold">Duty Point (Optional)</Label>
+                  <Select
+                    value={incidentForm.dutyPointName || '__none__'}
+                    onValueChange={(val) =>
+                      setIncidentForm((f) => ({ ...f, dutyPointName: val === '__none__' ? '' : val }))
+                    }
+                  >
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue placeholder="General / Campus" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">General / Campus</SelectItem>
+                      {dutyPoints.map((dp) => (
+                        <SelectItem key={dp.id} value={dp.name}>
+                          {dp.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">Guard Involved (Optional)</Label>
+                <Input
+                  value={incidentForm.guardName}
+                  onChange={(e) => setIncidentForm((f) => ({ ...f, guardName: e.target.value }))}
+                  placeholder="e.g. Kwame Mensah"
+                  className="h-9 text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">Incident Summary</Label>
+                <textarea
+                  required
+                  rows={3}
+                  value={incidentForm.summary}
+                  onChange={(e) => setIncidentForm((f) => ({ ...f, summary: e.target.value }))}
+                  placeholder="Describe what happened, action taken, or handover note..."
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIncidentModalOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={savingIncident || !incidentForm.summary.trim()}
+                  className="bg-rose-600 hover:bg-rose-700 text-white"
+                >
+                  {savingIncident ? 'Logging...' : 'Log Incident'}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
 
         {/* Guard Detail Drawer/Dialog */}
         <Dialog open={!!selectedGuardForDetail} onOpenChange={(open) => !open && setSelectedGuardForDetail(null)}>

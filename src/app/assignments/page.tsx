@@ -32,6 +32,8 @@ import {
   List,
   Loader2,
   Columns2,
+  ClipboardList,
+  ShieldAlert,
 } from 'lucide-react'
 import { PortalNavbar } from '@/components/PortalNavbar'
 import { GuardCard } from '@/components/GuardCard'
@@ -111,6 +113,20 @@ export default function AssignmentsPortalPage() {
   const [attendanceMap, setAttendanceMap] = useState<
     Record<string, { inTime: string | null; status: string | null; minutesLate?: number }>
   >({})
+  const [checkInFilter, setCheckInFilter] = useState<'ALL' | 'IN' | 'NOT_IN' | 'LATE'>('ALL')
+  const [shiftNote, setShiftNote] = useState('')
+  const [incidents, setIncidents] = useState<
+    Array<{
+      id: string
+      dutyPointName: string | null
+      guardName: string | null
+      severity: string
+      summary: string
+      reportedBy: string | null
+      createdAt: string
+    }>
+  >([])
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null)
   // Dynamic greeting for Mr. Achaab based on time of day
   const [greeting, setGreeting] = useState('Good day')
 
@@ -249,6 +265,21 @@ export default function AssignmentsPortalPage() {
         }
       }
       setAttendanceMap(nextAttMap)
+      setLastUpdated(new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))
+
+      // Fetch shift briefing note & incident log in parallel
+      const [noteRes, incRes] = await Promise.all([
+        fetch(`/api/shift-notes?date=${selectedDate}&shiftId=${selectedShift}`, { cache: 'no-store' }),
+        fetch(`/api/incidents?date=${selectedDate}&shiftId=${selectedShift}`, { cache: 'no-store' }),
+      ])
+      if (noteRes.ok) {
+        const noteData = await noteRes.json()
+        setShiftNote(noteData?.note || '')
+      }
+      if (incRes.ok) {
+        const incData = await incRes.json()
+        setIncidents(Array.isArray(incData) ? incData : [])
+      }
     } catch (error) {
       console.error('Error fetching daily assignments:', error)
     } finally {
@@ -260,6 +291,8 @@ export default function AssignmentsPortalPage() {
   useEffect(() => {
     if (selectedDate && selectedShift) {
       fetchDailyAssignments()
+      const interval = setInterval(() => fetchDailyAssignments(true), 60000)
+      return () => clearInterval(interval)
     }
   }, [selectedDate, selectedShift, fetchDailyAssignments])
 
@@ -358,11 +391,45 @@ export default function AssignmentsPortalPage() {
             ? q !== '' ? true : !isOutside
             : assignment.dutyPoint.name === selectedDutyPointFilter
 
-        return matchesSearch && matchesDutyPoint
+        const isOffDuty =
+          assignment.dutyPoint.name.toLowerCase().includes('off duty') ||
+          assignment.dutyPoint.name.toLowerCase().includes('off day')
+        const att = attendanceMap[assignment.guard.id]
+        const matchesCheckIn =
+          checkInFilter === 'ALL'
+            ? true
+            : checkInFilter === 'IN'
+            ? !!att?.inTime
+            : checkInFilter === 'LATE'
+            ? att?.status === 'LATE'
+            : !att?.inTime && !assignment.excused && !isOffDuty && !isOutside
+
+        return matchesSearch && matchesDutyPoint && matchesCheckIn
       })
     },
-    [searchQuery, selectedDutyPointFilter]
+    [searchQuery, selectedDutyPointFilter, checkInFilter, attendanceMap]
   )
+
+  const checkInCounts = useMemo(() => {
+    let inCount = 0
+    let lateCount = 0
+    let notInCount = 0
+    dailyAssignments.forEach((a) => {
+      if (a.guard.excludeFromDuty) return
+      const n = a.dutyPoint.name.toLowerCase()
+      const isOff = n.includes('off duty') || n.includes('off day')
+      const isOut = n.includes('outside')
+      if (isOff || isOut || a.excused) return
+      const att = attendanceMap[a.guard.id]
+      if (att?.inTime) {
+        inCount++
+        if (att.status === 'LATE') lateCount++
+      } else {
+        notInCount++
+      }
+    })
+    return { inCount, lateCount, notInCount }
+  }, [dailyAssignments, attendanceMap])
 
   const filteredAssignments = useMemo(() => {
     if (showOutsideView) {
@@ -528,6 +595,10 @@ export default function AssignmentsPortalPage() {
     message += `├─ Off Duty: ${stats.offDutyCount}\n`
     message += `└─ Total: ${stats.total}\n\n`
 
+    if (shiftNote.trim()) {
+      message += `📝 *SHIFT BRIEFING*\n${shiftNote.trim()}\n\n`
+    }
+
     // Group by duty point
     const byDutyPoint = new Map<string, string[]>()
     filteredAssignments.forEach((a) => {
@@ -671,10 +742,83 @@ export default function AssignmentsPortalPage() {
           <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 shrink-0">
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/60 text-slate-700 dark:text-slate-300">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Campus Security Active</span>
+              <span>Campus Security Active{lastUpdated ? ` · ${lastUpdated}` : ''}</span>
             </span>
           </div>
         </div>
+
+        {/* Shift Briefing Note Banner */}
+        {shiftNote && (
+          <div className="print:block rounded-2xl bg-white dark:bg-slate-900/95 border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+            <div className="h-1 w-full bg-gradient-to-r from-blue-500 via-indigo-500 to-cyan-500" />
+            <div className="p-3.5 px-4 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <ClipboardList className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-900 dark:text-white">Shift Briefing Note</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line mt-0.5">{shiftNote}</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Shift Incident / Occurrence Log */}
+        {incidents.length > 0 && (
+          <div className="print:hidden rounded-2xl bg-white dark:bg-slate-900/95 border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+            <div className="h-1 w-full bg-gradient-to-r from-rose-500 via-amber-500 to-rose-400" />
+            <div className="p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-rose-500" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                    Shift Occurrence Log ({incidents.length})
+                  </h3>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {incidents.map((inc) => (
+                  <div
+                    key={inc.id}
+                    className="p-3 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 text-xs space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            inc.severity === 'CRITICAL'
+                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                              : inc.severity === 'WARNING'
+                              ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                              : 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+                          }`}
+                        >
+                          {inc.severity}
+                        </span>
+                        {inc.dutyPointName && (
+                          <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
+                            {inc.dutyPointName}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                        {new Date(inc.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                    <p className="text-slate-700 dark:text-slate-300">{inc.summary}</p>
+                    {(inc.guardName || inc.reportedBy) && (
+                      <p className="text-[10px] text-slate-400">
+                        {inc.guardName ? `Guard: ${inc.guardName}` : ''}
+                        {inc.guardName && inc.reportedBy ? ' · ' : ''}
+                        {inc.reportedBy ? `Logged by ${inc.reportedBy}` : ''}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Understaffed Duty Points Notice */}
         {uncoveredPosts.length > 0 && (
@@ -962,6 +1106,43 @@ export default function AssignmentsPortalPage() {
                     guards
                   </span>
                 </div>
+              </div>
+            </div>
+
+            {/* Check-In Status Filter Pills */}
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                Check-In Status:
+              </span>
+              <div className="inline-flex flex-wrap items-center gap-1 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800">
+                {[
+                  { key: 'ALL' as const, label: 'All' },
+                  { key: 'IN' as const, label: `Checked In (${checkInCounts.inCount})` },
+                  { key: 'NOT_IN' as const, label: `Not In (${checkInCounts.notInCount})` },
+                  { key: 'LATE' as const, label: `Late (${checkInCounts.lateCount})` },
+                ].map((tab) => {
+                  const active = checkInFilter === tab.key
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setCheckInFilter(tab.key)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                        active
+                          ? tab.key === 'IN'
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : tab.key === 'LATE'
+                            ? 'bg-amber-500 text-white shadow-xs'
+                            : tab.key === 'NOT_IN'
+                            ? 'bg-slate-700 text-white shadow-xs'
+                            : 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  )
+                })}
               </div>
             </div>
           </CardContent>
