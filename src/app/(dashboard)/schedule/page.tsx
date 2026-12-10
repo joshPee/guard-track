@@ -323,8 +323,8 @@ export default function ScheduleCalendarPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="day-shift">Day Shift (06:00 - 18:00)</SelectItem>
-                    <SelectItem value="night-shift">Night Shift (18:00 - 06:00)</SelectItem>
+                    <SelectItem value="day-shift">Day Shift (05:30 - 17:30)</SelectItem>
+                    <SelectItem value="night-shift">Night Shift (17:30 - 05:30)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

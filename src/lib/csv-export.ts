@@ -78,7 +78,7 @@ export function exportDailyReportCSV(
   const csvContent = [
     `PCC Security Unit - Daily Attendance Report`,
     `Date: ${date}`,
-    `Shift: ${shift === 'day-shift' ? 'Day Shift (06:00 - 18:00)' : 'Night Shift (18:00 - 06:00)'}`,
+    `Shift: ${shift === 'day-shift' ? 'Day Shift (05:30 - 17:30)' : 'Night Shift (17:30 - 05:30)'}`,
     `Scope: ${isSingle ? `Guard ${guardName}` : 'All Guards'}`,
     `Total Records: ${data.length}`,
     '',

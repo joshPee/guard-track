@@ -20,6 +20,15 @@ import {
 import { BookEntryMode } from '@/components/attendance/BookEntryMode'
 import { RosterMode } from '@/components/attendance/RosterMode'
 import { ExcuseGuardModal } from '@/components/attendance/ExcuseGuardModal'
+import {
+  ShiftConfig,
+  DEFAULT_DAY_SHIFT,
+  DEFAULT_NIGHT_SHIFT,
+  addMinutesToHHMM,
+  evaluateShiftLateness,
+  buildShiftTimePresets,
+  resolveShiftConfig,
+} from '@/lib/shift-utils'
 
 export default function AttendancePage() {
   const { data: session } = useSession()
@@ -27,6 +36,7 @@ export default function AttendancePage() {
   // Main roster state
   const [date, setDate] = useState(new Date().toISOString().split('T')[0])
   const [shift, setShift] = useState('day-shift')
+  const [shifts, setShifts] = useState<ShiftConfig[]>([DEFAULT_DAY_SHIFT, DEFAULT_NIGHT_SHIFT])
   const [guards, setGuards] = useState<Guard[]>([])
   const [dutyPoints, setDutyPoints] = useState<DutyPoint[]>([])
   const [attendanceRows, setAttendanceRows] = useState<AttendanceRow[]>([])
@@ -50,7 +60,7 @@ export default function AttendancePage() {
   const [bookSearch, setBookSearch] = useState('')
   const [selectedGuard, setSelectedGuard] = useState<Guard | null>(null)
   const [bookDutyPointId, setBookDutyPointId] = useState('')
-  const [bookTime, setBookTime] = useState(shift === 'day-shift' ? '06:00' : '18:00')
+  const [bookTime, setBookTime] = useState(DEFAULT_DAY_SHIFT.startTime)
   const [bookStatus, setBookStatus] = useState('PRESENT')
   const [bookRemarks, setBookRemarks] = useState('')
   const [recentEntries, setRecentEntries] = useState<RecentBookEntry[]>([])
@@ -63,6 +73,12 @@ export default function AttendancePage() {
   useEffect(() => {
     fetchGuards()
     fetchDutyPoints()
+    fetch('/api/shifts', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) setShifts(data)
+      })
+      .catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -124,10 +140,13 @@ export default function AttendancePage() {
     if (date) fetchLeave()
   }, [date, leaveReloadKey])
 
-  // Update default book time when shift changes
+  const activeShift = resolveShiftConfig(shifts, shift)
+  const latePresetTime = addMinutesToHHMM(activeShift.startTime, activeShift.graceMinutes + 5)
+
+  // Update default book time when shift or shift config changes
   useEffect(() => {
-    setBookTime(shift === 'day-shift' ? '06:00' : '18:00')
-  }, [shift])
+    setBookTime(activeShift.startTime)
+  }, [activeShift.startTime])
 
   // Close search dropdown on click outside
   useEffect(() => {
@@ -222,14 +241,11 @@ export default function AttendancePage() {
     const newRows = [...attendanceRows]
     newRows[index][field] = value
     if (field === 'status' && (value === 'PRESENT' || value === 'LATE') && !newRows[index].signInTime) {
-      newRows[index].signInTime = shift === 'day-shift' ? '06:00' : '18:00'
+      newRows[index].signInTime = activeShift.startTime
     }
     if (field === 'signInTime' && value) {
-      // Auto adjust status if time set based on actual time, not selected shift
-      const [hours, minutes] = value.split(':').map(Number)
-      const isDayShift = hours >= 6 && hours < 18
-      const cutoff = isDayShift ? '06:15' : '18:15'
-      newRows[index].status = value <= cutoff ? 'PRESENT' : 'LATE'
+      const { isLate } = evaluateShiftLateness(value, activeShift)
+      newRows[index].status = isLate ? 'LATE' : 'PRESENT'
     }
     setAttendanceRows(newRows)
     setHasChanges(true)
@@ -251,8 +267,7 @@ export default function AttendancePage() {
     warnIfOnLeave(row.guardId, row.guardName)
     const newRows = [...attendanceRows]
     newRows[index].status = 'PRESENT'
-    // Use preset time if provided, otherwise use 06:00 or 18:00 based on the current time context
-    newRows[index].signInTime = presetTime || (shift === 'day-shift' ? '06:00' : '18:00')
+    newRows[index].signInTime = presetTime || activeShift.startTime
     setAttendanceRows(newRows)
     setHasChanges(true)
   }
@@ -260,8 +275,7 @@ export default function AttendancePage() {
   const markRowLate = (index: number, presetTime?: string) => {
     const newRows = [...attendanceRows]
     newRows[index].status = 'LATE'
-    // Use preset time if provided, otherwise use 06:20 or 18:20 based on the current time context
-    newRows[index].signInTime = presetTime || (shift === 'day-shift' ? '06:20' : '18:20')
+    newRows[index].signInTime = presetTime || latePresetTime
     setAttendanceRows(newRows)
     setHasChanges(true)
   }
@@ -316,7 +330,7 @@ export default function AttendancePage() {
       if (existingRow.remarks) setBookRemarks(existingRow.remarks)
     } else {
       setBookDutyPointId(guard.defaultDutyPoint?.id || dutyPoints[0]?.id || '')
-      setBookTime(shift === 'day-shift' ? '06:00' : '18:00')
+      setBookTime(activeShift.startTime)
       setBookStatus('PRESENT')
       setBookRemarks('')
     }
@@ -325,12 +339,8 @@ export default function AttendancePage() {
   // Rapid Quick-Time chip handler
   const handlePresetTimeClick = (timeStr: string) => {
     setBookTime(timeStr)
-    const cutoff = shift === 'day-shift' ? '06:15' : '18:15'
-    if (timeStr <= cutoff) {
-      setBookStatus('PRESENT')
-    } else {
-      setBookStatus('LATE')
-    }
+    const { isLate } = evaluateShiftLateness(timeStr, activeShift)
+    setBookStatus(isLate ? 'LATE' : 'PRESENT')
   }
 
   // Submit single line from physical book
@@ -406,7 +416,7 @@ export default function AttendancePage() {
         setSelectedGuard(null)
         setBookSearch('')
         setBookRemarks('')
-        setBookTime(shift === 'day-shift' ? '06:00' : '18:00')
+        setBookTime(activeShift.startTime)
         setBookStatus('PRESENT')
         setTimeout(() => {
           searchInputRef.current?.focus()
@@ -481,7 +491,7 @@ export default function AttendancePage() {
   const setAllToShiftStart = () => {
     setAttendanceRows(attendanceRows.map(row => ({
       ...row,
-      signInTime: shift === 'day-shift' ? '06:00' : '18:00',
+      signInTime: activeShift.startTime,
       status: 'PRESENT',
     })))
     setHasChanges(true)
@@ -516,7 +526,7 @@ export default function AttendancePage() {
     }
     setAttendanceRows(prev => prev.map(row => {
       if (selectedGuardIds.has(row.guardId)) {
-        const time = shift === 'day-shift' ? '06:00' : '18:00'
+        const time = activeShift.startTime
         return {
           ...row,
           status: 'PRESENT',
@@ -617,7 +627,7 @@ export default function AttendancePage() {
       })
       const csvContent = [
         `PCC Security Department - Shift Attendance Roster`,
-        `Date: ${date}, Shift: ${shift === 'day-shift' ? 'Day Shift (06:00-18:00)' : 'Night Shift (18:00-06:00)'}`,
+        `Date: ${date}, Shift: ${activeShift.name} (${activeShift.startTime}-${activeShift.endTime})`,
         `Total Guards: ${attendanceRows.length}`,
         '',
         headers.join(','),
@@ -639,10 +649,8 @@ export default function AttendancePage() {
 
   const isSupervisor = session?.user?.role === 'SUPERVISOR'
 
-  // Dynamic shift presets
-  const timePresets = shift === 'day-shift'
-    ? ['05:45', '05:50', '05:55', '06:00', '06:05', '06:10', '06:15', '06:30']
-    : ['17:45', '17:50', '17:55', '18:00', '18:05', '18:10', '18:15', '18:30']
+  // Dynamic shift presets from Shift settings
+  const timePresets = buildShiftTimePresets(activeShift.startTime, activeShift.graceMinutes)
 
   // Unlogged guards pool (guards whose sign-in is not recorded yet)
   const unloggedGuards = guards.filter(g => {
@@ -777,8 +785,11 @@ export default function AttendancePage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="day-shift">Day (06:00 – 18:00)</SelectItem>
-                    <SelectItem value="night-shift">Night (18:00 – 06:00)</SelectItem>
+                    {shifts.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name} ({s.startTime} – {s.endTime})
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -871,6 +882,7 @@ export default function AttendancePage() {
           setBookTime={setBookTime}
           timePresets={timePresets}
           shift={shift}
+          shiftConfig={activeShift}
           onPresetTime={handlePresetTimeClick}
           bookStatus={bookStatus}
           setBookStatus={setBookStatus}
@@ -892,6 +904,7 @@ export default function AttendancePage() {
           filteredRows={filteredRows}
           dutyPoints={dutyPoints}
           shift={shift}
+          shiftConfig={activeShift}
           leaveMap={leaveMap}
           rosterSearch={rosterSearch}
           setRosterSearch={setRosterSearch}

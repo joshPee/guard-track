@@ -16,6 +16,7 @@ import {
   StatusFilter, ShiftTypeFilter, SortMode, RosterStats,
 } from './types'
 import { GuardAvatar } from './GuardAvatar'
+import { ShiftConfig, DEFAULT_DAY_SHIFT, DEFAULT_NIGHT_SHIFT, addMinutesToHHMM } from '@/lib/shift-utils'
 
 interface RosterModeProps {
   isSupervisor: boolean
@@ -23,6 +24,7 @@ interface RosterModeProps {
   filteredRows: AttendanceRow[]
   dutyPoints: DutyPoint[]
   shift: string
+  shiftConfig?: ShiftConfig
   leaveMap: Record<string, LeaveInfo>
 
   rosterSearch: string
@@ -77,7 +79,7 @@ function LeaveBadge({ info }: { info?: LeaveInfo }) {
 
 export function RosterMode(props: RosterModeProps) {
   const {
-    isSupervisor, attendanceRows, filteredRows, dutyPoints, shift, leaveMap,
+    isSupervisor, attendanceRows, filteredRows, dutyPoints, shift, shiftConfig, leaveMap,
     rosterSearch, setRosterSearch, statusFilter, setStatusFilter,
     shiftTypeFilter, setShiftTypeFilter, sortMode, onCycleSort, stats,
     hasChanges, saving, onSave, onAllOnTime, onExport,
@@ -456,24 +458,29 @@ export function RosterMode(props: RosterModeProps) {
                           className="h-9 text-xs font-mono flex-1"
                         />
                         {/* Fast chips */}
-                        {isSupervisor && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => markRowPresent(realIndex, shift === 'day-shift' ? '06:00' : '18:00')}
-                              className="h-9 px-2 text-[11px] font-mono font-bold rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200"
-                            >
-                              {shift === 'day-shift' ? '06:00' : '18:00'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => markRowLate(realIndex, shift === 'day-shift' ? '06:20' : '18:20')}
-                              className="h-9 px-2 text-[11px] font-mono font-bold rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200"
-                            >
-                              {shift === 'day-shift' ? '06:20' : '18:20'}
-                            </button>
-                          </>
-                        )}
+                        {isSupervisor && (() => {
+                          const cfg = shiftConfig || (shift === 'day-shift' ? DEFAULT_DAY_SHIFT : DEFAULT_NIGHT_SHIFT)
+                          const onTimeChip = cfg.startTime
+                          const lateChip = addMinutesToHHMM(cfg.startTime, cfg.graceMinutes + 5)
+                          return (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => markRowPresent(realIndex, onTimeChip)}
+                                className="h-9 px-2 text-[11px] font-mono font-bold rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200"
+                              >
+                                {onTimeChip}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => markRowLate(realIndex, lateChip)}
+                                className="h-9 px-2 text-[11px] font-mono font-bold rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200"
+                              >
+                                {lateChip}
+                              </button>
+                            </>
+                          )
+                        })()}
                       </div>
                     </div>
 

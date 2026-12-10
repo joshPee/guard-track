@@ -195,7 +195,7 @@ export default async function DashboardPage() {
   const currentHour = new Date().getHours()
   const isDayShift = currentHour >= 6 && currentHour < 18
   const currentShiftName = isDayShift ? 'Day Shift' : 'Night Shift'
-  const currentShiftHours = isDayShift ? '06:00 – 18:00' : '18:00 – 06:00'
+  const currentShiftHours = isDayShift ? '05:30 – 17:30' : '17:30 – 05:30'
 
   const coveragePercent = stats.totalDutyPoints > 0
     ? Math.round((stats.coveredDutyPoints / stats.totalDutyPoints) * 100)

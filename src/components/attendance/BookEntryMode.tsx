@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { Guard, DutyPoint, AttendanceRow, RecentBookEntry, LeaveInfo, STATUS_COLORS } from './types'
 import { GuardAvatar } from './GuardAvatar'
+import { ShiftConfig, DEFAULT_DAY_SHIFT, DEFAULT_NIGHT_SHIFT, evaluateShiftLateness } from '@/lib/shift-utils'
 
 interface BookEntryModeProps {
   isSupervisor: boolean
@@ -43,6 +44,7 @@ interface BookEntryModeProps {
   setBookTime: (v: string) => void
   timePresets: string[]
   shift: string
+  shiftConfig?: ShiftConfig
   onPresetTime: (t: string) => void
 
   bookStatus: string
@@ -65,7 +67,7 @@ export function BookEntryMode(props: BookEntryModeProps) {
     bookSearch, setBookSearch, selectedGuard, onSelectGuard, onClearSelectedGuard,
     searchDropdownOpen, setSearchDropdownOpen, filteredSearchGuards, unloggedGuards,
     bookDutyPointId, setBookDutyPointId,
-    bookTime, setBookTime, timePresets, shift, onPresetTime,
+    bookTime, setBookTime, timePresets, shift, shiftConfig, onPresetTime,
     bookStatus, setBookStatus, bookRemarks, setBookRemarks,
     onSubmit, bookSaving, searchInputRef, dropdownRef,
     recentEntries,
@@ -299,8 +301,9 @@ export function BookEntryMode(props: BookEntryModeProps) {
                   value={bookTime}
                   onChange={(e) => {
                     setBookTime(e.target.value)
-                    const cutoff = shift === 'day-shift' ? '06:15' : '18:15'
-                    setBookStatus(e.target.value <= cutoff ? 'PRESENT' : 'LATE')
+                    const cfg = shiftConfig || (shift === 'day-shift' ? DEFAULT_DAY_SHIFT : DEFAULT_NIGHT_SHIFT)
+                    const { isLate } = evaluateShiftLateness(e.target.value, cfg)
+                    setBookStatus(isLate ? 'LATE' : 'PRESENT')
                   }}
                   className="pl-9 h-10 text-sm font-mono rounded-lg"
                 />

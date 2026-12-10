@@ -348,7 +348,7 @@ export function exportDailyReportPDF(data: DailyReportData[], date: string, shif
   const doc = new jsPDF('p', 'mm', 'a4')
   const pageWidth = doc.internal.pageSize.getWidth()
   const isSingle = !!guardName && guardName !== 'all'
-  const shiftLabel = shift === 'day-shift' ? 'Day Shift (06:00 – 18:00)' : 'Night Shift (18:00 – 06:00)'
+  const shiftLabel = shift === 'day-shift' ? 'Day Shift (05:30 – 17:30)' : 'Night Shift (17:30 – 05:30)'
 
   const startY = renderPCCHeader(doc, {
     title: isSingle ? `Individual Daily Attendance Dossier — ${guardName}` : 'Daily Shift Attendance Register',

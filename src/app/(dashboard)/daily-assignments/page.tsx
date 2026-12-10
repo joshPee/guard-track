@@ -138,14 +138,14 @@ export default function DailyAssignmentsPage() {
         `"${guard.fullName}"`,
         `"${guard.badgeId}"`,
         `"${dutyPoint?.name || 'Unassigned'}"`,
-        shift === 'day-shift' ? 'Day Shift (06:00-18:00)' : 'Night Shift (18:00-06:00)',
+        shift === 'day-shift' ? 'Day Shift (05:30-17:30)' : 'Night Shift (17:30-05:30)',
         date,
       ]
     })
 
     const csvContent = [
       `PCC Security Department - Daily Duty Point Assignments`,
-      `Date: ${date}, Shift: ${shift === 'day-shift' ? 'Day Shift (06:00-18:00)' : 'Night Shift (18:00-06:00)'}`,
+      `Date: ${date}, Shift: ${shift === 'day-shift' ? 'Day Shift (05:30-17:30)' : 'Night Shift (17:30-05:30)'}`,
       `Total Guards: ${guards.length}`,
       '',
       headers.join(','),
@@ -162,7 +162,7 @@ export default function DailyAssignmentsPage() {
     toast.success('Assignments exported to CSV')
   }
 
-  const shiftLabel = shift === 'day-shift' ? 'Day Shift (06:00 – 18:00)' : 'Night Shift (18:00 – 06:00)'
+  const shiftLabel = shift === 'day-shift' ? 'Day Shift (05:30 – 17:30)' : 'Night Shift (17:30 – 05:30)'
 
   const offDutyCount = Object.values(assignments).filter((dpId) => {
     const dp = dutyPoints.find((p) => p.id === dpId)
@@ -219,8 +219,8 @@ export default function DailyAssignmentsPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="day-shift">Day (06:00 – 18:00)</SelectItem>
-                    <SelectItem value="night-shift">Night (18:00 – 06:00)</SelectItem>
+                    <SelectItem value="day-shift">Day (05:30 – 17:30)</SelectItem>
+                    <SelectItem value="night-shift">Night (17:30 – 05:30)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
