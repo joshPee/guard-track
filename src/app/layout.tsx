@@ -26,6 +26,15 @@ export default function RootLayout({
         ibmPlexMono.variable
       )}
     >
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Fraunces:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+          rel="stylesheet"
+        />
+        <style>{`:root{--font-fraunces:'Fraunces',serif;--font-ibm-plex-sans:'IBM Plex Sans',sans-serif;--font-ibm-plex-mono:'IBM Plex Mono',monospace;}`}</style>
+      </head>
       <body className="min-h-full flex flex-col">
         <Providers>{children}</Providers>
       </body>

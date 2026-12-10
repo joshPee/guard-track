@@ -584,16 +584,29 @@ export default function AssignmentsPortalPage() {
     })
 
     // Build WhatsApp message
-    let message = `🏛️ *PCC SECURITY GUARD ROSTER*\n`
+    const title =
+      checkInFilter === 'LATE'
+        ? '⏰ *PCC LATE COMERS REPORT*'
+        : checkInFilter === 'NOT_IN'
+        ? '🚨 *PCC NOT CHECKED IN*'
+        : checkInFilter === 'IN'
+        ? '✅ *PCC CHECKED IN ROSTER*'
+        : '🏛️ *PCC SECURITY GUARD ROSTER*'
+
+    let message = `${title}\n`
     message += `📅 ${dateStr}\n`
     message += `🕐 ${selectedShiftObj?.name || 'Selected Shift'}\n\n`
 
     // Summary stats
-    message += `📊 *SUMMARY*\n`
-    message += `├─ On Campus: ${stats.campusCount}\n`
-    message += `├─ Outside: ${stats.outsideCount}\n`
-    message += `├─ Off Duty: ${stats.offDutyCount}\n`
-    message += `└─ Total: ${stats.total}\n\n`
+    if (checkInFilter === 'ALL') {
+      message += `📊 *SUMMARY*\n`
+      message += `├─ On Campus: ${stats.campusCount}\n`
+      message += `├─ Outside: ${stats.outsideCount}\n`
+      message += `├─ Off Duty: ${stats.offDutyCount}\n`
+      message += `└─ Total: ${stats.total}\n\n`
+    } else {
+      message += `📊 *FILTERED COUNT:* ${filteredAssignments.length} guard${filteredAssignments.length !== 1 ? 's' : ''}\n\n`
+    }
 
     if (shiftNote.trim()) {
       message += `📝 *SHIFT BRIEFING*\n${shiftNote.trim()}\n\n`
@@ -606,7 +619,17 @@ export default function AssignmentsPortalPage() {
       if (!byDutyPoint.has(name)) {
         byDutyPoint.set(name, [])
       }
-      byDutyPoint.get(name)!.push(a.guard.fullName)
+      const att = attendanceMap[a.guard.id]
+      let line = a.guard.fullName
+      if (att?.inTime) {
+        const t = new Date(att.inTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+        if (att.status === 'LATE') {
+          line += ` (${t}${att.minutesLate ? ` · ${att.minutesLate}m late` : ' · Late'})`
+        } else if (checkInFilter !== 'ALL') {
+          line += ` (${t})`
+        }
+      }
+      byDutyPoint.get(name)!.push(line)
     })
 
     // List duty points and guards
