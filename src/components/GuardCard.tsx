@@ -90,12 +90,12 @@ export function GuardCard({
   const avatarRingClass = excused
     ? 'ring-2 ring-violet-500/80 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
     : isOffDuty
-    ? 'ring-2 ring-slate-300 dark:ring-slate-600 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
-    : isOutside
-    ? 'ring-2 ring-sky-500/80 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
-    : isAssignedCampus
-    ? 'ring-2 ring-emerald-500/90 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
-    : 'ring-2 ring-slate-200 dark:ring-slate-700 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
+      ? 'ring-2 ring-slate-300 dark:ring-slate-600 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
+      : isOutside
+        ? 'ring-2 ring-sky-500/80 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
+        : isAssignedCampus
+          ? 'ring-2 ring-emerald-500/90 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
+          : 'ring-2 ring-slate-200 dark:ring-slate-700 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
 
   const showShiftBadge =
     !isOutside &&
@@ -239,13 +239,12 @@ export function GuardCard({
 
   return (
     <Card
-      className={`group relative border shadow-sm hover:shadow-md transition-all duration-200 bg-white dark:bg-slate-900 rounded-2xl overflow-hidden flex flex-col justify-between ${
-        selected
+      className={`group relative border shadow-sm hover:shadow-md transition-all duration-200 bg-white dark:bg-slate-900 rounded-2xl overflow-hidden flex flex-col justify-between ${selected
           ? 'border-emerald-600 ring-2 ring-emerald-500/35 bg-emerald-50/15 dark:bg-emerald-950/20'
           : modified
-          ? 'border-amber-400 ring-2 ring-amber-300/40 dark:border-amber-600 dark:ring-amber-800/40'
-          : 'border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700'
-      }`}
+            ? 'border-amber-400 ring-2 ring-amber-300/40 dark:border-amber-600 dark:ring-amber-800/40'
+            : 'border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700'
+        }`}
     >
       {/* A. Duty Post Header */}
       {renderDutyPostHeader()}
@@ -329,13 +328,12 @@ export function GuardCard({
 
               {showShiftBadge && (
                 <span
-                  className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md ${
-                    guard.shiftType === 'DAY'
+                  className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md ${guard.shiftType === 'DAY'
                       ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
                       : guard.shiftType === 'NIGHT'
-                      ? 'bg-indigo-950 text-white dark:bg-purple-950/80 dark:text-purple-200'
-                      : 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
-                  }`}
+                        ? 'bg-indigo-950 text-white dark:bg-purple-950/80 dark:text-purple-200'
+                        : 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
+                    }`}
                 >
                   {guard.shiftType === 'DAY' ? (
                     <>
@@ -360,11 +358,10 @@ export function GuardCard({
               {attendanceStatus && !isOffDuty && !excused && !isOutside && (
                 attendanceStatus.inTime ? (
                   <span
-                    className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                      attendanceStatus.status === 'LATE'
+                    className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${attendanceStatus.status === 'LATE'
                         ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                         : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    }`}
+                      }`}
                     title={
                       attendanceStatus.status === 'LATE' && attendanceStatus.minutesLate
                         ? `${attendanceStatus.minutesLate}m late`
@@ -372,9 +369,8 @@ export function GuardCard({
                     }
                   >
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        attendanceStatus.status === 'LATE' ? 'bg-amber-500' : 'bg-emerald-500'
-                      }`}
+                      className={`w-1.5 h-1.5 rounded-full ${attendanceStatus.status === 'LATE' ? 'bg-amber-500' : 'bg-emerald-500'
+                        }`}
                     />
                     In{' '}
                     {new Date(attendanceStatus.inTime).toLocaleTimeString('en-US', {

@@ -223,9 +223,9 @@ export default function AssignmentsPortalPage() {
         const allData: DailyAssignment[] = await allRes.json()
         const outsideList = Array.isArray(allData)
           ? allData.filter((a) =>
-              a.dutyPoint.name.toLowerCase().includes('outside deployment') ||
-              a.dutyPoint.name.toLowerCase().includes('outside')
-            )
+            a.dutyPoint.name.toLowerCase().includes('outside deployment') ||
+            a.dutyPoint.name.toLowerCase().includes('outside')
+          )
           : []
         setOutsideAssignments(outsideList)
         setOutsideDeployedCount(outsideList.length)
@@ -364,9 +364,9 @@ export default function AssignmentsPortalPage() {
     const isExcluded = (name: string) => {
       const n = name.toLowerCase()
       return n.includes('off duty') ||
-             n.includes('off day') ||
-             n.includes('outside deployment') ||
-             n.includes('outside')
+        n.includes('off day') ||
+        n.includes('outside deployment') ||
+        n.includes('outside')
     }
 
     // Count assigned guards per duty point for the current shift
@@ -425,10 +425,10 @@ export default function AssignmentsPortalPage() {
           checkInFilter === 'ALL'
             ? true
             : checkInFilter === 'IN'
-            ? !!att?.inTime
-            : checkInFilter === 'LATE'
-            ? att?.status === 'LATE'
-            : !att?.inTime && !assignment.excused && !isOffDuty && !isOutside
+              ? !!att?.inTime
+              : checkInFilter === 'LATE'
+                ? att?.status === 'LATE'
+                : !att?.inTime && !assignment.excused && !isOffDuty && !isOutside
 
         return matchesSearch && matchesDutyPoint && matchesCheckIn
       })
@@ -614,10 +614,10 @@ export default function AssignmentsPortalPage() {
       checkInFilter === 'LATE'
         ? '⏰ *PCC LATE COMERS REPORT*'
         : checkInFilter === 'NOT_IN'
-        ? '🚨 *PCC NOT CHECKED IN*'
-        : checkInFilter === 'IN'
-        ? '✅ *PCC CHECKED IN ROSTER*'
-        : '🏛️ *PCC SECURITY GUARD ROSTER*'
+          ? '🚨 *PCC NOT CHECKED IN*'
+          : checkInFilter === 'IN'
+            ? '✅ *PCC CHECKED IN ROSTER*'
+            : '🏛️ *PCC SECURITY GUARD ROSTER*'
 
     let message = `${title}\n`
     message += `📅 ${dateStr}\n`
@@ -838,13 +838,12 @@ export default function AssignmentsPortalPage() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
-                            inc.severity === 'CRITICAL'
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${inc.severity === 'CRITICAL'
                               ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
                               : inc.severity === 'WARNING'
-                              ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                              : 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
-                          }`}
+                                ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                                : 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+                            }`}
                         >
                           {inc.severity}
                         </span>
@@ -909,20 +908,18 @@ export default function AssignmentsPortalPage() {
                       key={post.name}
                       onClick={() => setSelectedDutyPointFilter(isActive ? 'ALL' : post.name)}
                       title={isActive ? 'Click to clear post filter' : `Filter roster by ${post.name}`}
-                      className={`group inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${
-                        isActive
+                      className={`group inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${isActive
                           ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white shadow-xs'
                           : 'bg-slate-50/80 dark:bg-slate-800/60 border-slate-200/90 dark:border-slate-700/70 text-slate-700 dark:text-slate-200 hover:bg-amber-50/70 hover:border-amber-300 dark:hover:bg-amber-950/30 dark:hover:border-amber-700/70'
-                      }`}
+                        }`}
                     >
                       <span
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                          isActive
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${isActive
                             ? 'bg-amber-400 dark:bg-amber-600'
                             : isVacant
-                            ? 'bg-rose-500'
-                            : 'bg-amber-500'
-                        }`}
+                              ? 'bg-rose-500'
+                              : 'bg-amber-500'
+                          }`}
                       />
                       <span className="truncate max-w-[200px]">{post.name}</span>
                     </button>
@@ -1102,11 +1099,10 @@ export default function AssignmentsPortalPage() {
                   <button
                     type="button"
                     onClick={() => setViewMode('flat')}
-                    className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-all ${
-                      viewMode === 'flat'
+                    className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-all ${viewMode === 'flat'
                         ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-xs'
                         : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                    }`}
+                      }`}
                     title="Flat Grid View"
                   >
                     <Users className="w-4 h-4" />
@@ -1114,11 +1110,10 @@ export default function AssignmentsPortalPage() {
                   <button
                     type="button"
                     onClick={() => setViewMode('zone')}
-                    className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-all ${
-                      viewMode === 'zone'
+                    className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-all ${viewMode === 'zone'
                         ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-xs'
                         : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                    }`}
+                      }`}
                     title="Zone Grouping View"
                   >
                     <Layers className="w-4 h-4" />
@@ -1126,11 +1121,10 @@ export default function AssignmentsPortalPage() {
                   <button
                     type="button"
                     onClick={() => setViewMode('table')}
-                    className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-all ${
-                      viewMode === 'table'
+                    className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-all ${viewMode === 'table'
                         ? 'bg-white dark:bg-slate-900 text-blue-600 shadow-xs'
                         : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                    }`}
+                      }`}
                     title="Compact Table View"
                   >
                     <List className="w-4 h-4" />
@@ -1139,11 +1133,10 @@ export default function AssignmentsPortalPage() {
                   <button
                     type="button"
                     onClick={() => setSplitView(!splitView)}
-                    className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-all ${
-                      splitView
+                    className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-all ${splitView
                         ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300 shadow-xs'
                         : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                    }`}
+                      }`}
                     title={splitView ? 'Exit Split View' : 'Split View (Day vs Night)'}
                   >
                     <Columns2 className="w-4 h-4" />
@@ -1180,17 +1173,16 @@ export default function AssignmentsPortalPage() {
                       key={tab.key}
                       type="button"
                       onClick={() => setCheckInFilter(tab.key)}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                        active
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${active
                           ? tab.key === 'IN'
                             ? 'bg-emerald-600 text-white shadow-xs'
                             : tab.key === 'LATE'
-                            ? 'bg-amber-500 text-white shadow-xs'
-                            : tab.key === 'NOT_IN'
-                            ? 'bg-slate-700 text-white shadow-xs'
-                            : 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                              ? 'bg-amber-500 text-white shadow-xs'
+                              : tab.key === 'NOT_IN'
+                                ? 'bg-slate-700 text-white shadow-xs'
+                                : 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                      }`}
+                        }`}
                     >
                       {tab.label}
                     </button>
@@ -1235,11 +1227,10 @@ export default function AssignmentsPortalPage() {
 
           <Card
             onClick={() => setShowOutsideView((prev) => !prev)}
-            className={`cursor-pointer border shadow-xs hover:shadow-sm transition-all bg-white dark:bg-slate-900/95 rounded-2xl ${
-              showOutsideView
+            className={`cursor-pointer border shadow-xs hover:shadow-sm transition-all bg-white dark:bg-slate-900/95 rounded-2xl ${showOutsideView
                 ? 'border-blue-500 ring-2 ring-blue-500/30'
                 : 'border-slate-200/80 dark:border-slate-800 hover:border-blue-300'
-            }`}
+              }`}
             title="Click to view Outside Deployment personnel"
           >
             <CardContent className="p-4 flex items-center justify-between gap-3">
@@ -1327,214 +1318,213 @@ export default function AssignmentsPortalPage() {
 
         {/* Content Section: Skeletons, Empty State, Table, or Card Grid (screen only) */}
         <div className={`print:hidden transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
-        {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div
-                key={i}
-                className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden"
-              >
-                <Skeleton className="h-9 w-full rounded-none" />
-                <div className="p-4 flex items-center gap-3.5">
-                  <Skeleton className="h-14 w-14 rounded-full shrink-0" />
-                  <div className="space-y-2 flex-1">
-                    <Skeleton className="h-4 w-3/4" />
-                    <Skeleton className="h-4 w-1/2" />
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden"
+                >
+                  <Skeleton className="h-9 w-full rounded-none" />
+                  <div className="p-4 flex items-center gap-3.5">
+                    <Skeleton className="h-14 w-14 rounded-full shrink-0" />
+                    <div className="space-y-2 flex-1">
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-4 w-1/2" />
+                    </div>
+                  </div>
+                  <div className="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-8 w-28 rounded-lg" />
                   </div>
                 </div>
-                <div className="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-8 w-28 rounded-lg" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : splitView ? (
-          /* Split View is handled above */
-          null
-        ) : filteredAssignments.length === 0 ? (
-          <Card className="border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900/90 rounded-2xl">
-            <CardContent className="py-16 text-center space-y-3">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                <Users className="w-7 h-7" />
-              </div>
-              <div className="space-y-1">
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  {checkInFilter === 'LATE'
-                    ? 'No Late Arrivals'
-                    : checkInFilter === 'NOT_IN'
-                    ? 'All Rostered Guards Checked In'
-                    : checkInFilter === 'IN'
-                    ? 'No Guards Checked In Yet'
-                    : showOutsideView
-                    ? 'No Outside Deployments'
-                    : 'No Duty Assignments Found'}
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-                  {checkInFilter === 'LATE'
-                    ? 'Everyone who has checked in for this shift arrived on time.'
-                    : checkInFilter === 'NOT_IN'
-                    ? 'Every active campus guard on this shift has checked in.'
-                    : searchQuery || selectedDutyPointFilter !== 'ALL' || checkInFilter !== 'ALL' || showOutsideView
-                    ? 'No assignments matched your active search or filters.'
-                    : `No guard assignments have been scheduled for ${new Date(selectedDate).toLocaleDateString()} on the selected shift.`}
-                </p>
-              </div>
-
-              {(searchQuery || selectedDutyPointFilter !== 'ALL' || checkInFilter !== 'ALL' || showOutsideView) && (
-                <Button
-                  onClick={() => {
-                    setSearchQuery('')
-                    setSelectedDutyPointFilter('ALL')
-                    setCheckInFilter('ALL')
-                    setShowOutsideView(false)
-                  }}
-                  variant="outline"
-                  size="sm"
-                  className="text-xs mt-2"
-                >
-                  Reset Filters
-                </Button>
-              )}
-            </CardContent>
-          </Card>
-        ) : viewMode === 'table' ? (
-          /* On-Screen Compact Table View */
-          <div className="border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden bg-white dark:bg-slate-900/90 shadow-xs">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 font-semibold uppercase tracking-wider">
-                  <tr>
-                    <th className="py-3 px-3 w-10">#</th>
-                    <th className="py-3 px-4">Duty Point</th>
-                    <th className="py-3 px-4">Guard Name</th>
-                    <th className="py-3 px-4">Badge ID</th>
-                    <th className="py-3 px-4">Shift</th>
-                    <th className="py-3 px-4">Phone</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {printRosterRows.map((row, i) =>
-                    row.type === 'header' ? (
-                      <tr key={`tbl-hdr-${row.point}-${i}`} className="bg-slate-50/80 dark:bg-slate-800/40">
-                        <td colSpan={6} className="py-2 px-4 font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
-                          {row.point}{' '}
-                          <span className="font-normal normal-case text-slate-500">
-                            ({row.count} guard{row.count !== 1 ? 's' : ''})
-                          </span>
-                        </td>
-                      </tr>
-                    ) : (
-                      <tr key={row.assignment.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="py-2.5 px-3 font-mono text-slate-400">{row.sn}</td>
-                        <td className="py-2.5 px-4">
-                          {row.assignment.excused ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-semibold">
-                              Excused{row.assignment.excuseReason ? ` — ${row.assignment.excuseReason}` : ''}
-                            </span>
-                          ) : (
-                            <span className="font-medium text-slate-700 dark:text-slate-300">
-                              {row.assignment.dutyPoint.name}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-white">
-                          {row.assignment.guard.fullName}
-                          {row.assignment.guard.designation && (
-                            <span className="ml-2 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
-                              ★ {row.assignment.guard.designation}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">
-                          {row.assignment.guard.badgeId}
-                        </td>
-                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
-                          {row.assignment.guard.shiftType === 'DAY'
-                            ? 'Day'
-                            : row.assignment.guard.shiftType === 'NIGHT'
-                            ? 'Night'
-                            : row.assignment.guard.shiftType === 'OUTSIDE'
-                            ? 'Outside'
-                            : 'Both'}
-                        </td>
-                        <td className="py-2.5 px-4">
-                          {row.assignment.guard.phone ? (
-                            <a
-                              href={`tel:${row.assignment.guard.phone}`}
-                              className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 font-mono"
-                            >
-                              <Phone className="w-3 h-3 text-emerald-600" />
-                              {row.assignment.guard.phone}
-                            </a>
-                          ) : (
-                            <span className="text-slate-400">—</span>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  )}
-                </tbody>
-              </table>
+              ))}
             </div>
-          </div>
-        ) : viewMode === 'zone' ? (
-          /* Zone Grouped View with Check-In Summary & Collapsible Headers */
-          <div className="space-y-4">
-            {Array.from(assignmentsByZone.entries()).map(([zoneName, assignments]) => {
-              const isCollapsed = collapsedZones.has(zoneName)
-              const activeGuards = assignments.filter(
-                (a) =>
-                  !a.excused &&
-                  !a.dutyPoint.name.toLowerCase().includes('off duty') &&
-                  !a.dutyPoint.name.toLowerCase().includes('off day')
-              )
-              const checkedInInZone = activeGuards.filter((a) => !!attendanceMap[a.guard.id]?.inTime).length
-
-              return (
-                <div key={zoneName} className="space-y-3">
-                  <button
-                    type="button"
-                    onClick={() => toggleZoneCollapse(zoneName)}
-                    className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide truncate">
-                        {zoneName}
-                      </h3>
-                      <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0">
-                        ({assignments.length} guard{assignments.length !== 1 ? 's' : ''})
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {activeGuards.length > 0 && (
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60">
-                          {checkedInInZone}/{activeGuards.length} In
-                        </span>
-                      )}
-                      <ChevronDown
-                        className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${
-                          isCollapsed ? '-rotate-90' : ''
-                        }`}
-                      />
-                    </div>
-                  </button>
-                  {!isCollapsed && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                      {assignments.map((assignment) => renderAssignmentCard(assignment))}
-                    </div>
-                  )}
+          ) : splitView ? (
+            /* Split View is handled above */
+            null
+          ) : filteredAssignments.length === 0 ? (
+            <Card className="border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900/90 rounded-2xl">
+              <CardContent className="py-16 text-center space-y-3">
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                  <Users className="w-7 h-7" />
                 </div>
-              )
-            })}
-          </div>
-        ) : (
-          /* Flat List View */
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {filteredAssignments.map((assignment) => renderAssignmentCard(assignment))}
-          </div>
-        )}
+                <div className="space-y-1">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    {checkInFilter === 'LATE'
+                      ? 'No Late Arrivals'
+                      : checkInFilter === 'NOT_IN'
+                        ? 'All Rostered Guards Checked In'
+                        : checkInFilter === 'IN'
+                          ? 'No Guards Checked In Yet'
+                          : showOutsideView
+                            ? 'No Outside Deployments'
+                            : 'No Duty Assignments Found'}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+                    {checkInFilter === 'LATE'
+                      ? 'Everyone who has checked in for this shift arrived on time.'
+                      : checkInFilter === 'NOT_IN'
+                        ? 'Every active campus guard on this shift has checked in.'
+                        : searchQuery || selectedDutyPointFilter !== 'ALL' || checkInFilter !== 'ALL' || showOutsideView
+                          ? 'No assignments matched your active search or filters.'
+                          : `No guard assignments have been scheduled for ${new Date(selectedDate).toLocaleDateString()} on the selected shift.`}
+                  </p>
+                </div>
+
+                {(searchQuery || selectedDutyPointFilter !== 'ALL' || checkInFilter !== 'ALL' || showOutsideView) && (
+                  <Button
+                    onClick={() => {
+                      setSearchQuery('')
+                      setSelectedDutyPointFilter('ALL')
+                      setCheckInFilter('ALL')
+                      setShowOutsideView(false)
+                    }}
+                    variant="outline"
+                    size="sm"
+                    className="text-xs mt-2"
+                  >
+                    Reset Filters
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          ) : viewMode === 'table' ? (
+            /* On-Screen Compact Table View */
+            <div className="border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden bg-white dark:bg-slate-900/90 shadow-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 font-semibold uppercase tracking-wider">
+                    <tr>
+                      <th className="py-3 px-3 w-10">#</th>
+                      <th className="py-3 px-4">Duty Point</th>
+                      <th className="py-3 px-4">Guard Name</th>
+                      <th className="py-3 px-4">Badge ID</th>
+                      <th className="py-3 px-4">Shift</th>
+                      <th className="py-3 px-4">Phone</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {printRosterRows.map((row, i) =>
+                      row.type === 'header' ? (
+                        <tr key={`tbl-hdr-${row.point}-${i}`} className="bg-slate-50/80 dark:bg-slate-800/40">
+                          <td colSpan={6} className="py-2 px-4 font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
+                            {row.point}{' '}
+                            <span className="font-normal normal-case text-slate-500">
+                              ({row.count} guard{row.count !== 1 ? 's' : ''})
+                            </span>
+                          </td>
+                        </tr>
+                      ) : (
+                        <tr key={row.assignment.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="py-2.5 px-3 font-mono text-slate-400">{row.sn}</td>
+                          <td className="py-2.5 px-4">
+                            {row.assignment.excused ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-semibold">
+                                Excused{row.assignment.excuseReason ? ` — ${row.assignment.excuseReason}` : ''}
+                              </span>
+                            ) : (
+                              <span className="font-medium text-slate-700 dark:text-slate-300">
+                                {row.assignment.dutyPoint.name}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-white">
+                            {row.assignment.guard.fullName}
+                            {row.assignment.guard.designation && (
+                              <span className="ml-2 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                                ★ {row.assignment.guard.designation}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">
+                            {row.assignment.guard.badgeId}
+                          </td>
+                          <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
+                            {row.assignment.guard.shiftType === 'DAY'
+                              ? 'Day'
+                              : row.assignment.guard.shiftType === 'NIGHT'
+                                ? 'Night'
+                                : row.assignment.guard.shiftType === 'OUTSIDE'
+                                  ? 'Outside'
+                                  : 'Both'}
+                          </td>
+                          <td className="py-2.5 px-4">
+                            {row.assignment.guard.phone ? (
+                              <a
+                                href={`tel:${row.assignment.guard.phone}`}
+                                className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 font-mono"
+                              >
+                                <Phone className="w-3 h-3 text-emerald-600" />
+                                {row.assignment.guard.phone}
+                              </a>
+                            ) : (
+                              <span className="text-slate-400">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : viewMode === 'zone' ? (
+            /* Zone Grouped View with Check-In Summary & Collapsible Headers */
+            <div className="space-y-4">
+              {Array.from(assignmentsByZone.entries()).map(([zoneName, assignments]) => {
+                const isCollapsed = collapsedZones.has(zoneName)
+                const activeGuards = assignments.filter(
+                  (a) =>
+                    !a.excused &&
+                    !a.dutyPoint.name.toLowerCase().includes('off duty') &&
+                    !a.dutyPoint.name.toLowerCase().includes('off day')
+                )
+                const checkedInInZone = activeGuards.filter((a) => !!attendanceMap[a.guard.id]?.inTime).length
+
+                return (
+                  <div key={zoneName} className="space-y-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleZoneCollapse(zoneName)}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide truncate">
+                          {zoneName}
+                        </h3>
+                        <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0">
+                          ({assignments.length} guard{assignments.length !== 1 ? 's' : ''})
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {activeGuards.length > 0 && (
+                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60">
+                            {checkedInInZone}/{activeGuards.length} In
+                          </span>
+                        )}
+                        <ChevronDown
+                          className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${isCollapsed ? '-rotate-90' : ''
+                            }`}
+                        />
+                      </div>
+                    </button>
+                    {!isCollapsed && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                        {assignments.map((assignment) => renderAssignmentCard(assignment))}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            /* Flat List View */
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {filteredAssignments.map((assignment) => renderAssignmentCard(assignment))}
+            </div>
+          )}
         </div>
 
         {/* Printable Roster Table — official tabular layout, no photos */}
