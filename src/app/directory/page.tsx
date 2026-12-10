@@ -44,6 +44,8 @@ import {
   Eye,
   EyeOff,
   Loader2,
+  History,
+  AlertTriangle,
 } from 'lucide-react'
 import { PortalNavbar } from '@/components/PortalNavbar'
 import { GuardCard } from '@/components/GuardCard'
@@ -73,6 +75,8 @@ interface Guard {
 interface DutyPoint {
   id: string
   name: string
+  isActive?: boolean
+  requiredGuards?: number | null
 }
 
 interface Shift {
@@ -132,6 +136,7 @@ export default function GuardDirectoryPage() {
   const [assignmentsDraft, setAssignmentsDraft] = useState<Record<string, string>>({})
   const [modifiedGuards, setModifiedGuards] = useState<Set<string>>(new Set())
   const [saving, setSaving] = useState(false)
+  const [copyingYesterday, setCopyingYesterday] = useState(false)
 
   // Batch Multi-Select State
   const [selectedGuardIds, setSelectedGuardIds] = useState<Set<string>>(new Set())
@@ -353,6 +358,82 @@ export default function GuardDirectoryPage() {
     }
     setAssignMode(!assignMode)
   }, [assignMode, dailyAssignments, requireAssignAccess])
+
+  // Live understaffed duty points check while in Assign Mode
+  const liveUncoveredPosts = useMemo(() => {
+    if (!assignMode || dutyPoints.length === 0) return []
+    const shiftObj = shifts.find((s) => s.id === selectedShift)
+    const isDay = shiftObj?.name.toLowerCase().includes('day') ?? true
+    const isExcluded = (name: string) => {
+      const n = name.toLowerCase()
+      return n.includes('off duty') || n.includes('off day') || n.includes('outside')
+    }
+    const countsByDpId = new Map<string, number>()
+    guards.forEach((g) => {
+      if (g.excludeFromDuty || g.shiftType === 'OUTSIDE') return
+      const matchesShift = isDay
+        ? g.shiftType === 'DAY' || g.shiftType === 'BOTH'
+        : g.shiftType === 'NIGHT' || g.shiftType === 'BOTH'
+      if (!matchesShift) return
+      const val = assignmentsDraft[g.id]
+      if (!val || val === 'unassigned' || val.startsWith('excused:')) return
+      countsByDpId.set(val, (countsByDpId.get(val) || 0) + 1)
+    })
+
+    return dutyPoints
+      .filter((dp) => dp.isActive !== false && !isExcluded(dp.name))
+      .filter((dp) => (countsByDpId.get(dp.id) || 0) < (dp.requiredGuards ?? 1))
+      .map((dp) => ({
+        id: dp.id,
+        name: dp.name,
+        assigned: countsByDpId.get(dp.id) || 0,
+        required: dp.requiredGuards ?? 1,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }, [assignMode, dutyPoints, guards, shifts, selectedShift, assignmentsDraft])
+
+  // Copy previous day's roster for the selected shift into the draft
+  const copyYesterdayRoster = useCallback(async () => {
+    if (!selectedDate || !selectedShift || copyingYesterday) return
+    setCopyingYesterday(true)
+    try {
+      const d = new Date(selectedDate)
+      d.setDate(d.getDate() - 1)
+      const yesterdayStr = d.toISOString().split('T')[0]
+      const res = await fetch(`/api/daily-assignments?date=${yesterdayStr}&shiftId=${selectedShift}`)
+      if (!res.ok) throw new Error('Failed to load previous day roster')
+      const prevList: DailyAssignment[] = await res.json()
+      if (!Array.isArray(prevList) || prevList.length === 0) {
+        toast.info(`No assignments found for ${yesterdayStr} on this shift.`)
+        return
+      }
+
+      const eligibleIds = new Set(filteredGuards.map((g) => g.id))
+      const newDraft = { ...assignmentsDraft }
+      const newModified = new Set(modifiedGuards)
+      let applied = 0
+
+      prevList.forEach((a) => {
+        if (eligibleIds.has(a.guardId) && a.dutyPointId) {
+          newDraft[a.guardId] = a.dutyPointId
+          newModified.add(a.guardId)
+          applied++
+        }
+      })
+
+      setAssignmentsDraft(newDraft)
+      setModifiedGuards(newModified)
+      if (applied > 0) {
+        toast.success(`Copied ${applied} assignments from ${yesterdayStr}. Click Save All to confirm!`)
+      } else {
+        toast.info('No matching guards to copy from previous day.')
+      }
+    } catch {
+      toast.error('Failed to copy previous day roster.')
+    } finally {
+      setCopyingYesterday(false)
+    }
+  }, [selectedDate, selectedShift, copyingYesterday, filteredGuards, assignmentsDraft, modifiedGuards])
 
   // Update a single guard's assignment in draft
   const updateAssignment = useCallback((guardId: string, dutyPointId: string) => {
@@ -1115,6 +1196,33 @@ export default function GuardDirectoryPage() {
                 {modifiedGuards.size} unsaved
               </span>
             </div>
+            {/* Live Understaffed Duty Points Check */}
+            <div className="px-4 py-2.5 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
+              {liveUncoveredPosts.length === 0 ? (
+                <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 font-semibold">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  All active duty points are covered
+                </span>
+              ) : (
+                <>
+                  <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300 font-semibold shrink-0">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    {liveUncoveredPosts.length} Understaffed:
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {liveUncoveredPosts.map((p) => (
+                      <span
+                        key={p.id}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/60 text-[11px] font-medium text-slate-700 dark:text-slate-200"
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${p.assigned === 0 ? 'bg-rose-500' : 'bg-amber-500'}`} />
+                        {p.name}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         )}
 
@@ -1421,14 +1529,34 @@ export default function GuardDirectoryPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-slate-200/80 dark:border-slate-800 shadow-xs hover:shadow-sm transition-all bg-white dark:bg-slate-900/95 rounded-2xl">
+          <Card
+            onClick={() => {
+              if (!assignMode && !(canAssign && (supervisorScope === 'DAY' || supervisorScope === 'NIGHT'))) {
+                setShiftTypeFilter((prev) => (prev === 'OUTSIDE' ? 'ALL' : 'OUTSIDE'))
+              }
+            }}
+            className={`border shadow-xs hover:shadow-sm transition-all bg-white dark:bg-slate-900/95 rounded-2xl ${
+              !assignMode && !(canAssign && (supervisorScope === 'DAY' || supervisorScope === 'NIGHT'))
+                ? 'cursor-pointer'
+                : ''
+            } ${
+              shiftTypeFilter === 'OUTSIDE'
+                ? 'border-blue-500 ring-2 ring-blue-500/30'
+                : 'border-slate-200/80 dark:border-slate-800 hover:border-blue-300'
+            }`}
+            title="Click to filter Outside Deployment guards"
+          >
             <CardContent className="p-4 flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Outside Deployed</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                  Outside Deployed {shiftTypeFilter === 'OUTSIDE' ? '· Filtered' : ''}
+                </p>
                 <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 tracking-tight tabular-nums mt-0.5">
                   {stats.outsideCount}
                 </p>
-                <p className="text-[11px] text-blue-500/80 dark:text-blue-400/80 mt-0.5">External deployment</p>
+                <p className="text-[11px] text-blue-500/80 dark:text-blue-400/80 mt-0.5">
+                  {shiftTypeFilter === 'OUTSIDE' ? 'Click to show shift guards' : 'External deployment'}
+                </p>
               </div>
               <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                 <Building2 className="w-5 h-5" />
@@ -2025,6 +2153,18 @@ export default function GuardDirectoryPage() {
             </div>
 
             <div className="h-6 w-px bg-slate-700" />
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={copyYesterdayRoster}
+              disabled={copyingYesterday}
+              className="h-8 text-xs border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 gap-1.5"
+              title="Copy assignments from yesterday's same shift"
+            >
+              <History className={`w-3.5 h-3.5 text-cyan-400 ${copyingYesterday ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">{copyingYesterday ? 'Copying...' : 'Copy Yesterday'}</span>
+            </Button>
 
             <Button
               variant="outline"

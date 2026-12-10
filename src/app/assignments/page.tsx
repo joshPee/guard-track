@@ -104,8 +104,13 @@ export default function AssignmentsPortalPage() {
   const [refreshing, setRefreshing] = useState(false)
   const [viewMode, setViewMode] = useState<'flat' | 'zone' | 'table'>('flat')
   const [splitView, setSplitView] = useState(false)
-  // Outside deployed count — shift-independent, derived from all assignments for the date
+  // Outside deployed count & list — shift-independent, derived from all assignments for the date
   const [outsideDeployedCount, setOutsideDeployedCount] = useState(0)
+  const [outsideAssignments, setOutsideAssignments] = useState<DailyAssignment[]>([])
+  const [showOutsideView, setShowOutsideView] = useState(false)
+  const [attendanceMap, setAttendanceMap] = useState<
+    Record<string, { inTime: string | null; status: string | null; minutesLate?: number }>
+  >({})
   // Dynamic greeting for Mr. Achaab based on time of day
   const [greeting, setGreeting] = useState('Good day')
 
@@ -177,17 +182,18 @@ export default function AssignmentsPortalPage() {
         setDailyAssignments(Array.isArray(data) ? data : [])
       }
 
-      // Shift-agnostic: fetch ALL assignments for the date to get true outside-deployed count
+      // Shift-agnostic: fetch ALL assignments for the date to get true outside-deployed count & list
       const allRes = await fetch(`/api/daily-assignments?date=${selectedDate}`)
       if (allRes.ok) {
         const allData: DailyAssignment[] = await allRes.json()
-        const outside = Array.isArray(allData)
+        const outsideList = Array.isArray(allData)
           ? allData.filter((a) =>
               a.dutyPoint.name.toLowerCase().includes('outside deployment') ||
               a.dutyPoint.name.toLowerCase().includes('outside')
-            ).length
-          : 0
-        setOutsideDeployedCount(outside)
+            )
+          : []
+        setOutsideAssignments(outsideList)
+        setOutsideDeployedCount(outsideList.length)
 
         // For split view, also fetch the opposite shift
         if (splitView && shifts.length >= 2) {
@@ -206,6 +212,42 @@ export default function AssignmentsPortalPage() {
           setNightAssignments([])
         }
       }
+
+      // Live check-in status overlay (try authenticated attendance API first, fallback to public kiosk endpoint for today)
+      const nextAttMap: Record<string, { inTime: string | null; status: string | null; minutesLate?: number }> = {}
+      const attRes = await fetch(`/api/attendance?date=${selectedDate}&shiftId=${selectedShift}`)
+      if (attRes.ok) {
+        const attData = await attRes.json()
+        if (Array.isArray(attData)) {
+          attData.forEach((r: any) => {
+            if (r.guardId) {
+              nextAttMap[r.guardId] = {
+                inTime: r.signInTime || null,
+                status: r.status || null,
+                minutesLate: r.minutesLate || 0,
+              }
+            }
+          })
+        }
+      } else {
+        const todayStr = new Date().toISOString().split('T')[0]
+        if (selectedDate === todayStr) {
+          const kioskRes = await fetch(`/api/check-in?shift=${selectedShift}`, { cache: 'no-store' })
+          if (kioskRes.ok) {
+            const kioskData = await kioskRes.json()
+            if (Array.isArray(kioskData?.guards)) {
+              kioskData.guards.forEach((g: any) => {
+                nextAttMap[g.id] = {
+                  inTime: g.inTime || null,
+                  status: g.status || null,
+                  minutesLate: g.minutesLate || 0,
+                }
+              })
+            }
+          }
+        }
+      }
+      setAttendanceMap(nextAttMap)
     } catch (error) {
       console.error('Error fetching daily assignments:', error)
     } finally {
@@ -321,10 +363,21 @@ export default function AssignmentsPortalPage() {
     [searchQuery, selectedDutyPointFilter]
   )
 
-  const filteredAssignments = useMemo(
-    () => filterAssignmentList(dailyAssignments),
-    [dailyAssignments, filterAssignmentList]
-  )
+  const filteredAssignments = useMemo(() => {
+    if (showOutsideView) {
+      const q = searchQuery.trim().toLowerCase()
+      return outsideAssignments.filter((a) => {
+        if (a.guard.excludeFromDuty) return false
+        return (
+          q === '' ||
+          a.guard.fullName.toLowerCase().includes(q) ||
+          a.guard.badgeId.toLowerCase().includes(q) ||
+          (a.guard.phone && a.guard.phone.includes(q))
+        )
+      })
+    }
+    return filterAssignmentList(dailyAssignments)
+  }, [showOutsideView, outsideAssignments, dailyAssignments, filterAssignmentList, searchQuery])
 
   const filteredOppositeAssignments = useMemo(
     () => filterAssignmentList(nightAssignments),
@@ -534,6 +587,7 @@ export default function AssignmentsPortalPage() {
         excused={!!assignment.excused}
         excuseReason={assignment.excuseReason}
         activeShiftContext={ctx}
+        attendanceStatus={attendanceMap[assignment.guard.id] ?? null}
       />
     )
   }
@@ -940,14 +994,26 @@ export default function AssignmentsPortalPage() {
             </CardContent>
           </Card>
 
-          <Card className="border-slate-200/80 dark:border-slate-800 shadow-xs hover:shadow-sm transition-all bg-white dark:bg-slate-900/95 rounded-2xl">
+          <Card
+            onClick={() => setShowOutsideView((prev) => !prev)}
+            className={`cursor-pointer border shadow-xs hover:shadow-sm transition-all bg-white dark:bg-slate-900/95 rounded-2xl ${
+              showOutsideView
+                ? 'border-blue-500 ring-2 ring-blue-500/30'
+                : 'border-slate-200/80 dark:border-slate-800 hover:border-blue-300'
+            }`}
+            title="Click to view Outside Deployment personnel"
+          >
             <CardContent className="p-4 flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Outside Deployed</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                  Outside Deployed {showOutsideView ? '· Viewing' : ''}
+                </p>
                 <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 tracking-tight tabular-nums mt-0.5">
                   {outsideDeployedCount}
                 </p>
-                <p className="text-[11px] text-blue-500/80 dark:text-blue-400/80 mt-0.5">External deployment</p>
+                <p className="text-[11px] text-blue-500/80 dark:text-blue-400/80 mt-0.5">
+                  {showOutsideView ? 'Click to show campus roster' : 'Click to view external'}
+                </p>
               </div>
               <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                 <Building2 className="w-5 h-5" />

@@ -43,6 +43,8 @@ export interface GuardCardProps {
   onToggleSelect?: () => void
   /** Highlight card as modified (unsaved draft) */
   modified?: boolean
+  /** Optional live check-in status for the selected shift */
+  attendanceStatus?: { inTime: string | null; status: string | null; minutesLate?: number } | null
   /** Optional click handler for guard avatar/name to open detail modal */
   onOpenDetail?: () => void
 }
@@ -69,6 +71,7 @@ export function GuardCard({
   selected = false,
   onToggleSelect,
   modified = false,
+  attendanceStatus = null,
   onOpenDetail,
 }: GuardCardProps) {
   const [copiedPhone, setCopiedPhone] = useState(false)
@@ -297,6 +300,27 @@ export function GuardCard({
                 <span className="inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/50">
                   ★ {guard.designation}
                 </span>
+              )}
+
+              {attendanceStatus && !isOffDuty && !excused && !isOutside && (
+                attendanceStatus.inTime ? (
+                  <span
+                    className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                      attendanceStatus.status === 'LATE'
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                        : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    }`}
+                    title={attendanceStatus.status === 'LATE' && attendanceStatus.minutesLate ? `${attendanceStatus.minutesLate}m late` : 'Checked in'}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${attendanceStatus.status === 'LATE' ? 'bg-amber-500' : 'bg-emerald-500'}`} />
+                    In {new Date(attendanceStatus.inTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                    Not In
+                  </span>
+                )
               )}
             </div>
           </div>
