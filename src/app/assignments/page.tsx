@@ -34,6 +34,8 @@ import {
   Columns2,
   ClipboardList,
   ShieldAlert,
+  ArrowUp,
+  ChevronDown,
 } from 'lucide-react'
 import { PortalNavbar } from '@/components/PortalNavbar'
 import { GuardCard } from '@/components/GuardCard'
@@ -127,6 +129,23 @@ export default function AssignmentsPortalPage() {
     }>
   >([])
   const [lastUpdated, setLastUpdated] = useState<string | null>(null)
+  const [showBackToTop, setShowBackToTop] = useState(false)
+  const [collapsedZones, setCollapsedZones] = useState<Set<string>>(new Set())
+
+  useEffect(() => {
+    const onScroll = () => setShowBackToTop(window.scrollY > 400)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  const toggleZoneCollapse = (zoneName: string) => {
+    setCollapsedZones((prev) => {
+      const next = new Set(prev)
+      if (next.has(zoneName)) next.delete(zoneName)
+      else next.add(zoneName)
+      return next
+    })
+  }
   // Dynamic greeting for Mr. Achaab based on time of day
   const [greeting, setGreeting] = useState('Good day')
 
@@ -1327,20 +1346,34 @@ export default function AssignmentsPortalPage() {
               </div>
               <div className="space-y-1">
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  No Duty Assignments Found
+                  {checkInFilter === 'LATE'
+                    ? 'No Late Arrivals'
+                    : checkInFilter === 'NOT_IN'
+                    ? 'All Rostered Guards Checked In'
+                    : checkInFilter === 'IN'
+                    ? 'No Guards Checked In Yet'
+                    : showOutsideView
+                    ? 'No Outside Deployments'
+                    : 'No Duty Assignments Found'}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-                  {searchQuery || selectedDutyPointFilter !== 'ALL'
-                    ? 'No assignments matched your search or location filter.'
+                  {checkInFilter === 'LATE'
+                    ? 'Everyone who has checked in for this shift arrived on time.'
+                    : checkInFilter === 'NOT_IN'
+                    ? 'Every active campus guard on this shift has checked in.'
+                    : searchQuery || selectedDutyPointFilter !== 'ALL' || checkInFilter !== 'ALL' || showOutsideView
+                    ? 'No assignments matched your active search or filters.'
                     : `No guard assignments have been scheduled for ${new Date(selectedDate).toLocaleDateString()} on the selected shift.`}
                 </p>
               </div>
 
-              {(searchQuery || selectedDutyPointFilter !== 'ALL') && (
+              {(searchQuery || selectedDutyPointFilter !== 'ALL' || checkInFilter !== 'ALL' || showOutsideView) && (
                 <Button
                   onClick={() => {
                     setSearchQuery('')
                     setSelectedDutyPointFilter('ALL')
+                    setCheckInFilter('ALL')
+                    setShowOutsideView(false)
                   }}
                   variant="outline"
                   size="sm"
@@ -1432,24 +1465,55 @@ export default function AssignmentsPortalPage() {
             </div>
           </div>
         ) : viewMode === 'zone' ? (
-          /* Zone Grouped View */
-          <div className="space-y-6">
-            {Array.from(assignmentsByZone.entries()).map(([zoneName, assignments]) => (
-              <div key={zoneName} className="space-y-3">
-                <div className="flex items-center gap-2 px-2">
-                  <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                    {zoneName}
-                  </h3>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
-                    ({assignments.length} guard{assignments.length !== 1 ? 's' : ''})
-                  </span>
+          /* Zone Grouped View with Check-In Summary & Collapsible Headers */
+          <div className="space-y-4">
+            {Array.from(assignmentsByZone.entries()).map(([zoneName, assignments]) => {
+              const isCollapsed = collapsedZones.has(zoneName)
+              const activeGuards = assignments.filter(
+                (a) =>
+                  !a.excused &&
+                  !a.dutyPoint.name.toLowerCase().includes('off duty') &&
+                  !a.dutyPoint.name.toLowerCase().includes('off day')
+              )
+              const checkedInInZone = activeGuards.filter((a) => !!attendanceMap[a.guard.id]?.inTime).length
+
+              return (
+                <div key={zoneName} className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleZoneCollapse(zoneName)}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide truncate">
+                        {zoneName}
+                      </h3>
+                      <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0">
+                        ({assignments.length} guard{assignments.length !== 1 ? 's' : ''})
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {activeGuards.length > 0 && (
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60">
+                          {checkedInInZone}/{activeGuards.length} In
+                        </span>
+                      )}
+                      <ChevronDown
+                        className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${
+                          isCollapsed ? '-rotate-90' : ''
+                        }`}
+                      />
+                    </div>
+                  </button>
+                  {!isCollapsed && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                      {assignments.map((assignment) => renderAssignmentCard(assignment))}
+                    </div>
+                  )}
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                  {assignments.map((assignment) => renderAssignmentCard(assignment))}
-                </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         ) : (
           /* Flat List View */
@@ -1547,6 +1611,19 @@ export default function AssignmentsPortalPage() {
             PCC GuardTrack System · Pentecost Convention Centre, Gomoa Fetteh · Official Security Document
           </p>
         </div>
+
+        {/* Floating Back to Top Button */}
+        {showBackToTop && (
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            className="print:hidden fixed bottom-6 right-5 z-30 inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-slate-900/90 dark:bg-white/90 text-white dark:text-slate-900 text-xs font-semibold shadow-lg backdrop-blur-md hover:scale-105 transition-all cursor-pointer"
+            title="Back to top"
+          >
+            <ArrowUp className="w-3.5 h-3.5" />
+            <span>Top</span>
+          </button>
+        )}
 
         {/* Regular Web Footer */}
         <footer className="print:hidden text-center text-xs text-slate-400 dark:text-slate-500 pt-8 pb-4 space-y-1">

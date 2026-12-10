@@ -49,6 +49,7 @@ import {
   ClipboardList,
   ShieldAlert,
   Trash2,
+  ArrowUp,
 } from 'lucide-react'
 import { PortalNavbar } from '@/components/PortalNavbar'
 import { GuardCard } from '@/components/GuardCard'
@@ -165,6 +166,13 @@ export default function GuardDirectoryPage() {
     summary: '',
   })
   const [savingIncident, setSavingIncident] = useState(false)
+  const [showBackToTop, setShowBackToTop] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => setShowBackToTop(window.scrollY > 400)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   // Batch Multi-Select State
   const [selectedGuardIds, setSelectedGuardIds] = useState<Set<string>>(new Set())
@@ -1212,29 +1220,26 @@ export default function GuardDirectoryPage() {
       </div>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 print:p-4 print:max-w-none pb-24">
-        {/* Greeting Header */}
-        <div className="print:hidden flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-          <div className="space-y-0.5">
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-              {greeting}
-              {session?.user?.name ? `, ${session.user.name.trim().split(/\s+/)[0]}` : ''}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Personnel directory & deployment overview for {new Date(selectedDate).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · {selectedShiftObj?.name || 'Selected Shift'}.
-            </p>
-          </div>
-        </div>
-
-        {/* Banner Section */}
-        <div className="print:hidden flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-md border border-slate-800">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-300 border border-blue-400/30">
+        {/* Unified Hero Header & Actions */}
+        <div className="print:hidden flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-md border border-slate-800">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/20 text-blue-300 border border-blue-400/30">
               <Users className="w-3.5 h-3.5 text-blue-300" />
               <span>Guard Personnel Directory</span>
             </div>
-            <h2 className="text-2xl font-bold tracking-tight">Active Security Personnel Directory</h2>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+              {greeting}
+              {session?.user?.name ? `, ${session.user.name.trim().split(/\s+/)[0]}` : ''}
+            </h2>
             <p className="text-xs text-slate-300 max-w-xl">
-              Complete personnel roster with real-time duty post assignments and quick deployment mode.
+              Personnel directory &amp; deployment overview for{' '}
+              {new Date(selectedDate).toLocaleDateString('en-GB', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+              })}{' '}
+              · {selectedShiftObj?.name || 'Selected Shift'}.
             </p>
           </div>
 
@@ -2525,6 +2530,19 @@ export default function GuardDirectoryPage() {
               <span>{saving ? 'Saving...' : `Save All (${modifiedGuards.size})`}</span>
             </Button>
           </div>
+        )}
+
+        {/* Floating Back to Top Button */}
+        {showBackToTop && (
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            className="print:hidden fixed bottom-24 right-5 z-30 inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-slate-900/90 dark:bg-white/90 text-white dark:text-slate-900 text-xs font-semibold shadow-lg backdrop-blur-md hover:scale-105 transition-all cursor-pointer"
+            title="Back to top"
+          >
+            <ArrowUp className="w-3.5 h-3.5" />
+            <span>Top</span>
+          </button>
         )}
 
         {/* Regular Web Footer */}

@@ -18,6 +18,7 @@ import {
   Calendar as CalendarIcon,
   Contact,
   ClipboardList,
+  Clock,
 
   IdCard,
   Package,
@@ -47,6 +48,7 @@ function getNavigationSections(role?: string): { label: string; items: NavItem[]
       label: 'OPERATIONS',
       items: [
         { name: 'Attendance', href: '/attendance', icon: Shield },
+        { name: 'Check-In Kiosk', href: '/check-in', icon: Clock },
         { name: 'Guards', href: '/guards', icon: Users },
         { name: 'Duty Points', href: '/duty-points', icon: MapPin },
         { name: 'Directory', href: '/directory', icon: Contact },

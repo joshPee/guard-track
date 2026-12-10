@@ -19,6 +19,7 @@ import {
   Calendar as CalendarIcon,
   Contact,
   ClipboardList,
+  Clock,
 
   Search,
   User,
@@ -47,6 +48,7 @@ type PaletteItem = PageItem | GuardItem
 const PAGES: PageItem[] = [
   { kind: 'page', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, keywords: 'home overview command' },
   { kind: 'page', label: 'Attendance Register', href: '/attendance', icon: Shield, keywords: 'roster logbook sign-in' },
+  { kind: 'page', label: 'Check-In Kiosk', href: '/check-in', icon: Clock, keywords: 'kiosk tablet punch clock self check-in' },
   { kind: 'page', label: 'Guard Personnel', href: '/guards', icon: Users, keywords: 'guards staff personnel badge' },
   { kind: 'page', label: 'Duty Points', href: '/duty-points', icon: MapPin, keywords: 'posts locations zones' },
   { kind: 'page', label: 'Guard Directory', href: '/directory', icon: Contact, keywords: 'personnel directory roster assign' },
