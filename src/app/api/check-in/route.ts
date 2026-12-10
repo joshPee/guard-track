@@ -33,13 +33,15 @@ async function detectShift() {
   return shifts.find((s) => shiftContains(s, mins)) || shifts[0] || null
 }
 
-function shiftDateFor(signIn: Date, shiftStartTime: string): Date {
+function shiftDateFor(signIn: Date, shiftStartTime: string, shiftEndTime?: string): Date {
   const d = new Date(signIn)
   const [h, m] = shiftStartTime.split(':').map(Number)
   const start = new Date(d)
   start.setHours(h, m, 0, 0)
-  // If sign-in happened before today's shift start, it belongs to yesterday's shift
-  if (signIn < start) start.setDate(start.getDate() - 1)
+  // Only overnight shifts (e.g. 18:00 -> 06:00) belong to yesterday's shift before startTime.
+  // Early arrivals on Day Shift (e.g. 05:49 before 06:00) belong to today's Day Shift.
+  const isOvernight = shiftEndTime ? shiftStartTime > shiftEndTime : h >= 12
+  if (isOvernight && signIn < start) start.setDate(start.getDate() - 1)
   return start
 }
 
@@ -124,9 +126,12 @@ export async function GET(req: Request) {
     if (!shift) return NextResponse.json({ error: 'No shifts configured' }, { status: 500 })
 
     const now = new Date()
-    const shiftDate = shiftDateFor(now, shift.startTime)
+    const shiftDate = shiftDateFor(now, shift.startTime, shift.endTime)
     const { dayStart, dayEnd } = dayBoundsFor(shiftDate)
     const types = eligibleShiftTypes(shift.name)
+    const isOvernightShift = shift.startTime > shift.endTime
+    const earlyDayStart = new Date(dayStart)
+    earlyDayStart.setHours(4, 0, 0, 0)
 
     const [guards, records, assignments, leaves] = await Promise.all([
       prisma.guard.findMany({
@@ -147,7 +152,15 @@ export async function GET(req: Request) {
         orderBy: { fullName: 'asc' },
       }),
       prisma.attendanceRecord.findMany({
-        where: { shiftId: shift.id, shiftDate },
+        where: isOvernightShift
+          ? { shiftId: shift.id, shiftDate }
+          : {
+              shiftId: shift.id,
+              OR: [
+                { shiftDate },
+                { signInTime: { gte: earlyDayStart, lte: dayEnd } },
+              ],
+            },
         select: { guardId: true, signInTime: true, status: true, minutesLate: true },
       }),
       prisma.dailyDutyAssignment.findMany({
@@ -239,7 +252,7 @@ export async function POST(req: Request) {
       }
     }
 
-    const shiftDate = shiftDateFor(punchTime, shift.startTime)
+    const shiftDate = shiftDateFor(punchTime, shift.startTime, shift.endTime)
 
     if (action === 'UNDO') {
       const existing = await prisma.attendanceRecord.findUnique({

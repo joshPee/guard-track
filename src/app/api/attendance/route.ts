@@ -41,13 +41,16 @@ async function calculateStatus(
   return { status: 'ABSENT', minutesLate: 0 }
 }
 
-function calculateShiftDate(signInTime: string, shiftStartTime: string): string {
+function calculateShiftDate(signInTime: string, shiftStartTime: string, shiftEndTime?: string): string {
   const signIn = new Date(signInTime)
   const [hours, minutes] = shiftStartTime.split(':').map(Number)
   const shiftStart = new Date(signIn)
   shiftStart.setHours(hours, minutes, 0, 0)
 
-  if (signIn < shiftStart) {
+  // Only roll back to yesterday for overnight shifts (e.g. 18:00 -> 06:00).
+  // Early arrivals for Day Shift (e.g. 05:49 before 06:00) belong to today's shift.
+  const isOvernight = shiftEndTime ? shiftStartTime > shiftEndTime : hours >= 12
+  if (isOvernight && signIn < shiftStart) {
     shiftStart.setDate(shiftStart.getDate() - 1)
   }
 
@@ -68,12 +71,25 @@ export async function GET(req: Request) {
 
     const records = await prisma.attendanceRecord.findMany({
       where: {
-        shiftDate: date
+        ...(date
           ? {
-              gte: new Date(`${date}T00:00:00.000Z`),
-              lte: new Date(`${date}T23:59:59.999Z`),
+              OR: [
+                {
+                  shiftDate: {
+                    gte: new Date(`${date}T00:00:00.000Z`),
+                    lte: new Date(`${date}T23:59:59.999Z`),
+                  },
+                },
+                {
+                  shift: { startTime: { lt: '12:00' } },
+                  signInTime: {
+                    gte: new Date(`${date}T04:00:00.000Z`),
+                    lte: new Date(`${date}T23:59:59.999Z`),
+                  },
+                },
+              ],
             }
-          : undefined,
+          : {}),
         shiftId: shiftId || undefined,
         guardId: guardId || undefined,
       },
@@ -130,7 +146,7 @@ export async function POST(req: Request) {
       )
       finalStatus = calculated.status as any
       finalMinutesLate = calculated.minutesLate
-      finalShiftDate = calculateShiftDate(validatedData.signInTime, shift.startTime)
+      finalShiftDate = calculateShiftDate(validatedData.signInTime, shift.startTime, shift.endTime)
     }
 
     const existingRecord = await prisma.attendanceRecord.findUnique({
