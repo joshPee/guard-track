@@ -47,6 +47,7 @@ import { Breadcrumb } from '@/components/ui/breadcrumb'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { TableRowSkeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
+import { NumberTicker } from '@/components/magicui/number-ticker'
 import Link from 'next/link'
 import { uploadGuardPhoto, previewUrl, revokePreview } from '@/lib/image-upload'
 
@@ -409,7 +410,7 @@ export default function GuardsPage() {
   const isSupervisor = session?.user?.role === 'SUPERVISOR'
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4 sm:space-y-6 font-ibm-plex-sans">
       {/* Breadcrumb Navigation */}
       <Breadcrumb
         items={[
@@ -426,9 +427,9 @@ export default function GuardsPage() {
         description="Security personnel registry, badge assignments, and default posts"
         color="blue"
         stats={[
-          { label: 'Total Guards', value: guards.length },
-          { label: 'Active', value: guards.filter((g) => g.status === 'ACTIVE').length },
-          { label: 'Inactive', value: guards.filter((g) => g.status === 'INACTIVE').length },
+          { label: 'Total Guards', value: <NumberTicker value={guards.length} /> },
+          { label: 'Active', value: <NumberTicker value={guards.filter((g) => g.status === 'ACTIVE').length} /> },
+          { label: 'Inactive', value: <NumberTicker value={guards.filter((g) => g.status === 'INACTIVE').length} /> },
         ]}
         actions={
           isSupervisor ? (
@@ -443,29 +444,45 @@ export default function GuardsPage() {
         }
       />
 
-      <Card className="animate-fade-in-up border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <Card className="animate-fade-in-up border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden">
         {/* Toolbar: Search + Status Tabs + Shift Type Filter */}
-        <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {/* Status filter chips with live counts */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}>
+            {(
+              [
+                { key: 'ALL', label: 'All', count: guards.length, activeCls: 'bg-blue-600 text-white', dot: '' },
+                { key: 'ACTIVE', label: 'Active', count: guards.filter((g) => g.status === 'ACTIVE').length, activeCls: 'bg-emerald-600 text-white', dot: 'bg-emerald-500' },
+                { key: 'INACTIVE', label: 'Inactive', count: guards.filter((g) => g.status === 'INACTIVE').length, activeCls: 'bg-slate-600 text-white', dot: 'bg-slate-400' },
+              ] as const
+            ).map(({ key, label, count, activeCls, dot }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setStatusFilter(key)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${statusFilter === key
+                    ? `${activeCls} shadow-sm`
+                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                  }`}
+              >
+                {dot && statusFilter !== key && (
+                  <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${dot}`} />
+                )}
+                {label}
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${statusFilter === key ? 'bg-white/25 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}>
+                  {count}
+                </span>
+              </button>
+            ))}
+            <Select value={shiftTypeFilter} onValueChange={(v) => setShiftTypeFilter(v as typeof shiftTypeFilter)}>
               <SelectTrigger className="h-8 w-[140px] text-xs bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">All Personnel ({guards.length})</SelectItem>
-                <SelectItem value="ACTIVE">Active ({guards.filter((g) => g.status === 'ACTIVE').length})</SelectItem>
-                <SelectItem value="INACTIVE">Inactive ({guards.filter((g) => g.status === 'INACTIVE').length})</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={shiftTypeFilter} onValueChange={(v) => setShiftTypeFilter(v as typeof shiftTypeFilter)}>
-              <SelectTrigger className="h-8 w-[130px] text-xs bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All Shifts ({guards.length})</SelectItem>
+                <SelectItem value="ALL">All Shifts</SelectItem>
                 <SelectItem value="DAY">Day Shift ({guards.filter((g) => g.shiftType === 'DAY').length})</SelectItem>
                 <SelectItem value="NIGHT">Night Shift ({guards.filter((g) => g.shiftType === 'NIGHT').length})</SelectItem>
-                <SelectItem value="OUTSIDE">Outside Deployment ({guards.filter((g) => g.shiftType === 'OUTSIDE').length})</SelectItem>
+                <SelectItem value="OUTSIDE">Outside ({guards.filter((g) => g.shiftType === 'OUTSIDE').length})</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -512,9 +529,33 @@ export default function GuardsPage() {
               <TableRowSkeleton rows={8} cols={4} />
             </div>
           ) : filteredGuards.length === 0 ? (
-            <div className="py-12 text-center text-slate-400">
-              <Search className="h-8 w-8 mx-auto mb-2 opacity-30" />
-              <p className="text-sm">No guards match the current filter.</p>
+            <div className="py-14 text-center">
+              <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-3">
+                <Users className="h-7 w-7 text-slate-400" />
+              </div>
+              {guards.length === 0 ? (
+                <>
+                  <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">No guards registered yet</p>
+                  <p className="text-xs text-slate-400 mt-1 mb-4">Add your first security guard to get started</p>
+                  {isSupervisor && (
+                    <Button onClick={handleOpenAdd} size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5">
+                      <Plus className="h-3.5 w-3.5" />
+                      Add Guard
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">No guards match your filters</p>
+                  <p className="text-xs text-slate-400 mt-1">Try adjusting your search or filter criteria</p>
+                  <button
+                    onClick={() => { setSearchQuery(''); setStatusFilter('ALL'); setShiftTypeFilter('ALL') }}
+                    className="mt-3 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                  >
+                    Clear all filters
+                  </button>
+                </>
+              )}
             </div>
           ) : (
             <>

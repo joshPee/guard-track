@@ -27,6 +27,12 @@ import {
 } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Breadcrumb } from '@/components/ui/breadcrumb'
+import dynamic from 'next/dynamic'
+
+const ReportInsights = dynamic(
+  () => import('@/components/reports/report-insights').then((m) => m.ReportInsights),
+  { ssr: false, loading: () => <div className="h-40 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" /> }
+)
 import { toast } from '@/components/ui/toast'
 import {
   exportDailyReportPDF,
@@ -79,6 +85,7 @@ export default function ReportsPage() {
   const [reportData, setReportData] = useState<any>(null)
   const [loading, setLoading] = useState(false)
   const [guards, setGuards] = useState<any[]>([])
+  const [shifts, setShifts] = useState<any[]>([])
   const [guardSearch, setGuardSearch] = useState('')
 
   // Result-level search and status filter (passed down to sub-reports)
@@ -94,6 +101,7 @@ export default function ReportsPage() {
 
   useEffect(() => {
     fetchGuards()
+    fetchShifts()
   }, [])
 
   useEffect(() => {
@@ -110,6 +118,19 @@ export default function ReportsPage() {
     try {
       const res = await fetch('/api/guards')
       if (res.ok) setGuards(await res.json())
+    } catch (e) { console.error(e) }
+  }
+
+  const fetchShifts = async () => {
+    try {
+      const res = await fetch('/api/shifts')
+      if (res.ok) {
+        const data = await res.json()
+        setShifts(data)
+        if (Array.isArray(data) && data.length > 0 && !data.some((s: any) => s.id === 'day-shift')) {
+          setShift(data[0].id)
+        }
+      }
     } catch (e) { console.error(e) }
   }
 
@@ -233,7 +254,7 @@ export default function ReportsPage() {
   ]
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4 sm:space-y-6 font-ibm-plex-sans">
       {/* Breadcrumb Navigation */}
       <Breadcrumb
         items={[
@@ -274,7 +295,7 @@ export default function ReportsPage() {
       </div>
 
       {/* Filters Card — collapsible on mobile, always open on desktop */}
-      <Card>
+      <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
         <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <CardTitle className="text-sm sm:text-base flex items-center gap-2">
@@ -403,8 +424,15 @@ export default function ReportsPage() {
                 <Select value={shift} onValueChange={setShift}>
                   <SelectTrigger className="h-10 text-xs sm:text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="day-shift">Day Shift (05:30 – 17:30)</SelectItem>
-                    <SelectItem value="night-shift">Night Shift (17:30 – 05:30)</SelectItem>
+                    {shifts.length > 0 ? (
+                      shifts.map((s: any) => (
+                        <SelectItem key={s.id} value={s.id}>
+                          {s.name} ({s.startTime} – {s.endTime})
+                        </SelectItem>
+                      ))
+                    ) : (
+                      <SelectItem value="day-shift">Day Shift</SelectItem>
+                    )}
                   </SelectContent>
                 </Select>
               </div>
@@ -443,8 +471,13 @@ export default function ReportsPage() {
         </div>
       </Card>
 
+      {/* Insights Chart */}
+      {reportData && !loading && (
+        <ReportInsights tab={tab} data={reportData} />
+      )}
+
       {/* Results Card */}
-      <Card>
+      <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
         <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800">
           <div>
             <CardTitle className="text-base">

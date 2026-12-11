@@ -337,7 +337,7 @@ export default function GuardDetailPage() {
   const shiftTypeLabel = guard.shiftType === 'DAY' ? 'Day Shift (DS)' : guard.shiftType === 'NIGHT' ? 'Night Shift (NS)' : guard.shiftType === 'OUTSIDE' ? 'Outside Deployment' : 'Both Shifts'
 
   return (
-    <div className="space-y-4 pb-8">
+    <div className="space-y-4 pb-8 font-ibm-plex-sans">
       <Breadcrumb
         items={[
           { label: 'Operations' },
@@ -379,7 +379,7 @@ export default function GuardDetailPage() {
       />
 
       {/* Profile Hero */}
-      <Card className="overflow-hidden border-slate-200 dark:border-slate-800">
+      <Card className="overflow-hidden border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
         <div className="h-16 sm:h-20 bg-gradient-to-r from-blue-600 via-blue-700 to-indigo-700" />
         <CardContent className="px-4 sm:px-6 pb-5">
           <div className="flex flex-col sm:flex-row sm:items-end gap-4 -mt-10 sm:-mt-12">
@@ -510,7 +510,7 @@ export default function GuardDetailPage() {
         const rate = counted.length > 0 ? Math.round((present / counted.length) * 100) : null
         return (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Card className="border-slate-200 dark:border-slate-800">
+            <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
               <CardContent className="p-3.5 text-center">
                 <p className="text-[10px] uppercase tracking-wide font-semibold text-slate-400">Attendance Rate</p>
                 <p className={`text-2xl font-black mt-1 ${rate === null ? 'text-slate-400' : rate >= 90 ? 'text-emerald-600 dark:text-emerald-400' : rate >= 75 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'}`}>
@@ -519,21 +519,21 @@ export default function GuardDetailPage() {
                 <p className="text-[10px] text-slate-400 mt-0.5">of counted shifts</p>
               </CardContent>
             </Card>
-            <Card className="border-slate-200 dark:border-slate-800">
+            <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
               <CardContent className="p-3.5 text-center">
                 <p className="text-[10px] uppercase tracking-wide font-semibold text-slate-400">Present</p>
                 <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">{present}</p>
                 <p className="text-[10px] text-slate-400 mt-0.5">shifts</p>
               </CardContent>
             </Card>
-            <Card className="border-slate-200 dark:border-slate-800">
+            <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
               <CardContent className="p-3.5 text-center">
                 <p className="text-[10px] uppercase tracking-wide font-semibold text-slate-400">Absent</p>
                 <p className="text-2xl font-black text-rose-600 dark:text-rose-400 mt-1">{absent}</p>
                 <p className="text-[10px] text-slate-400 mt-0.5">shifts</p>
               </CardContent>
             </Card>
-            <Card className="border-slate-200 dark:border-slate-800">
+            <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
               <CardContent className="p-3.5 text-center">
                 <p className="text-[10px] uppercase tracking-wide font-semibold text-slate-400">Late Arrivals</p>
                 <p className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">{late}</p>
@@ -546,7 +546,7 @@ export default function GuardDetailPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Attendance History */}
-        <Card className="lg:col-span-2">
+        <Card className="lg:col-span-2 border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
           <CardHeader>
             <CardTitle className="text-base">Attendance History</CardTitle>
           </CardHeader>
@@ -606,7 +606,7 @@ export default function GuardDetailPage() {
         </Card>
 
         {/* Leave & Exeats */}
-        <Card>
+        <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
           <CardHeader>
             <CardTitle className="text-base">Leave &amp; Exeats</CardTitle>
           </CardHeader>

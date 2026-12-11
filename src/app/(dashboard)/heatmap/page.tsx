@@ -8,6 +8,8 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PageHeader } from '@/components/ui/page-header'
 import { Breadcrumb } from '@/components/ui/breadcrumb'
+import { Skeleton } from '@/components/ui/skeleton'
+import { NumberTicker } from '@/components/magicui/number-ticker'
 import { Calendar, ChevronLeft, ChevronRight, Users, Search, CalendarDays } from 'lucide-react'
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isSameMonth, addMonths, subMonths } from 'date-fns'
 
@@ -116,6 +118,8 @@ export default function AttendanceHeatmapPage() {
   const monthStart = startOfMonth(currentMonth)
   const monthEnd = endOfMonth(currentMonth)
   const daysInMonth = eachDayOfInterval({ start: monthStart, end: monthEnd })
+  // Leading blank cells so day 1 lands under the correct weekday column
+  const leadingBlanks = monthStart.getDay()
 
   const getAttendanceForDay = (date: Date) => {
     const dateStr = format(date, 'yyyy-MM-dd')
@@ -149,8 +153,24 @@ export default function AttendanceHeatmapPage() {
 
   const selectedGuard = guards.find(g => g.id === selectedGuardId)
 
+  // Monthly rollup stats for the selected scope
+  const monthStats = attendanceData.reduce(
+    (acc, r) => {
+      if (r.status === 'PRESENT') acc.present++
+      else if (r.status === 'LATE') acc.late++
+      else if (r.status === 'ABSENT') acc.absent++
+      else acc.other++
+      return acc
+    },
+    { present: 0, late: 0, absent: 0, other: 0 }
+  )
+  const scheduled = monthStats.present + monthStats.late + monthStats.absent
+  const attendanceRate = scheduled > 0
+    ? Math.round(((monthStats.present + monthStats.late) / scheduled) * 100)
+    : null
+
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4 sm:space-y-6 font-ibm-plex-sans">
       <Breadcrumb
         items={[
           { label: 'Operations' },
@@ -168,7 +188,7 @@ export default function AttendanceHeatmapPage() {
       />
 
       {/* Filters */}
-      <Card>
+      <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
         <CardContent className="pt-4">
           <div className="flex flex-col sm:flex-row gap-4 items-end">
             <div className="flex-1 w-full">
@@ -212,16 +232,48 @@ export default function AttendanceHeatmapPage() {
               >
                 <ChevronRight className="h-4 w-4" />
               </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCurrentMonth(new Date())}
+                className={`h-10 text-xs font-semibold ${isSameMonth(new Date(), currentMonth) ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800' : ''}`}
+              >
+                Today
+              </Button>
             </div>
           </div>
         </CardContent>
       </Card>
 
+      {/* Monthly stats strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {[
+          { label: 'Present', value: monthStats.present, cls: 'text-emerald-600 dark:text-emerald-400' },
+          { label: 'Late', value: monthStats.late, cls: 'text-amber-600 dark:text-amber-400' },
+          { label: 'Absent', value: monthStats.absent, cls: 'text-rose-600 dark:text-rose-400' },
+          {
+            label: 'Attendance Rate',
+            value: attendanceRate === null ? '—' : `${attendanceRate}%`,
+            cls: 'text-blue-600 dark:text-blue-400',
+          },
+        ].map((s) => (
+          <Card key={s.label} className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300">
+            <CardContent className="p-3.5 text-center">
+              <p className={`text-xl font-bold ${s.cls}`}>{typeof s.value === 'number' ? <NumberTicker value={s.value} /> : s.value}</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mt-0.5">{s.label}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
       {/* Legend */}
-      <Card>
+      <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm">
         <CardContent className="pt-4">
           <div className="flex flex-wrap gap-4 items-center">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Legend:</span>
+            <span className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+              <span className="w-4 h-4 rounded ring-2 ring-blue-500 inline-block" /> Today
+            </span>
             {Object.entries(STATUS_LABELS).map(([status, label]) => (
               <div key={status} className="flex items-center gap-2">
                 <div className={`w-4 h-4 rounded ${STATUS_COLORS[status]}`} />
@@ -233,7 +285,7 @@ export default function AttendanceHeatmapPage() {
       </Card>
 
       {/* Calendar Heatmap */}
-      <Card>
+      <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
         <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
           <CardTitle className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
             <Calendar className="h-4 w-4 text-blue-600" />
@@ -242,9 +294,17 @@ export default function AttendanceHeatmapPage() {
         </CardHeader>
         <CardContent className="pt-4">
           {loading ? (
-            <div className="py-12 text-center text-slate-400">
-              <Calendar className="h-8 w-8 mx-auto mb-2 opacity-30 animate-pulse" />
-              <p className="text-sm">Loading attendance data...</p>
+            <div className="space-y-4">
+              <div className="grid grid-cols-7 gap-1">
+                {Array.from({ length: 7 }).map((_, i) => (
+                  <Skeleton key={i} className="h-8" />
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {Array.from({ length: 35 }).map((_, i) => (
+                  <Skeleton key={i} className="aspect-square rounded-lg" />
+                ))}
+              </div>
             </div>
           ) : (
             <div className="space-y-4">
@@ -259,23 +319,28 @@ export default function AttendanceHeatmapPage() {
 
               {/* Calendar grid */}
               <div className="grid grid-cols-7 gap-1">
+                {Array.from({ length: leadingBlanks }).map((_, i) => (
+                  <div key={`blank-${i}`} className="aspect-square" />
+                ))}
                 {daysInMonth.map(day => {
                   const records = getAttendanceForDay(day)
                   const bgColor = getDayColor(day)
+                  const isToday = isSameDay(day, new Date())
+                  const hasRecords = records.length > 0
 
                   return (
                     <div
                       key={day.toISOString()}
-                      className="aspect-square rounded-lg cursor-pointer hover:ring-2 hover:ring-blue-500 transition-all relative group"
+                      className={`aspect-square rounded-lg cursor-pointer hover:ring-2 hover:ring-blue-500 transition-all relative group ${isToday ? 'ring-2 ring-blue-500' : ''}`}
                       onClick={() => {
                         // Could show a modal with day details
                       }}
                     >
-                      <div className={`w-full h-full rounded-lg ${bgColor} flex flex-col items-center justify-center p-1`}>
-                        <span className="text-xs font-semibold text-white">
+                      <div className={`w-full h-full rounded-lg ${bgColor} flex flex-col items-center justify-center p-1 ${isToday ? 'ring-2 ring-inset ring-blue-400' : ''}`}>
+                        <span className={`text-xs font-semibold ${hasRecords ? 'text-white' : 'text-slate-400 dark:text-slate-500'}`}>
                           {format(day, 'd')}
                         </span>
-                        {records.length > 0 && (
+                        {hasRecords && (
                           <span className="text-[10px] text-white/80">
                             {records.length}
                           </span>

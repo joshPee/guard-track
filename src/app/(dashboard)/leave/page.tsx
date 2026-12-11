@@ -53,6 +53,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Breadcrumb } from '@/components/ui/breadcrumb'
 import { TableRowSkeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
+import { NumberTicker } from '@/components/magicui/number-ticker'
 import { format, differenceInCalendarDays, isWithinInterval, startOfDay, endOfDay } from 'date-fns'
 
 interface Guard {
@@ -457,7 +458,7 @@ export default function LeaveManagementPage() {
   }
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="space-y-6 pb-12 font-ibm-plex-sans">
       {/* Breadcrumb Navigation */}
       <Breadcrumb
         items={[
@@ -501,57 +502,57 @@ export default function LeaveManagementPage() {
 
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Card className="border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-sm">
+        <Card className="border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300">
           <CardContent className="p-4 flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400 shrink-0">
               <CalendarCheck className="h-5 w-5" />
             </div>
             <div className="min-w-0">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">On Leave Today</p>
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5">{stats.activeToday}</h3>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5"><NumberTicker value={stats.activeToday} /></h3>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-sm">
+        <Card className="border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300">
           <CardContent className="p-4 flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400 shrink-0">
               <Clock className="h-5 w-5" />
             </div>
             <div className="min-w-0">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">Pending Review</p>
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5">{stats.pending}</h3>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5"><NumberTicker value={stats.pending} /></h3>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-sm">
+        <Card className="border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300">
           <CardContent className="p-4 flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400 shrink-0">
               <Stethoscope className="h-5 w-5" />
             </div>
             <div className="min-w-0">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">Clinic Excuses</p>
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5">{stats.clinicExcused}</h3>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5"><NumberTicker value={stats.clinicExcused} /></h3>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-sm">
+        <Card className="border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300">
           <CardContent className="p-4 flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400 shrink-0">
               <FileBadge className="h-5 w-5" />
             </div>
             <div className="min-w-0">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">Total Exeats & Leaves</p>
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5">{stats.total}</h3>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5"><NumberTicker value={stats.total} /></h3>
             </div>
           </CardContent>
         </Card>
       </div>
 
       {/* Main Filter & List Card */}
-      <Card className="border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+      <Card className="border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
         <CardHeader className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 space-y-3">
           {/* Top Filter Tabs */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide text-xs">

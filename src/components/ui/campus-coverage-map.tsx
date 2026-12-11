@@ -24,6 +24,8 @@ export interface MappedDutyPoint {
   assignedGuardBadge?: string
   signInTime?: string
   status?: string
+  isAssigned?: boolean
+  guardCount?: number
 }
 
 interface CampusCoverageMapProps {
@@ -85,15 +87,19 @@ export function CampusCoverageMap({
     : dutyPoints.filter((dp) => dp.zoneName === activeZoneFilter)
 
   // Group by zone
-  const groupedZones = zones.map((z) => ({
-    name: z,
-    points: filteredPoints.filter((dp) => dp.zoneName === z),
-    totalInZone: dutyPoints.filter((dp) => dp.zoneName === z).length,
-    coveredInZone: dutyPoints.filter((dp) => dp.zoneName === z && dp.isCovered).length,
-  })).filter((gz) => gz.points.length > 0)
+  const groupedZones = zones.map((z) => {
+    const allZonePoints = dutyPoints.filter((dp) => dp.zoneName === z)
+    const zonePoints = activeZoneFilter === 'ALL' ? allZonePoints : allZonePoints.filter((dp) => dp.zoneName === activeZoneFilter)
+    return {
+      name: z,
+      points: zonePoints,
+      totalInZone: allZonePoints.length,
+      coveredInZone: allZonePoints.filter((dp) => dp.isCovered).length,
+    }
+  }).filter((gz) => gz.points.length > 0)
 
   return (
-    <Card className={`border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden ${className || ''}`}>
+    <Card className={`border-slate-200/50 dark:border-slate-700/50 shadow-lg overflow-hidden font-ibm-plex-sans backdrop-blur-sm bg-white/80 dark:bg-slate-900/80 ${className || ''}`}>
       {/* Header with Coverage Meter */}
       <CardHeader className="border-b border-slate-200 dark:border-slate-800 pb-4 bg-white dark:bg-slate-900/80">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -107,20 +113,34 @@ export function CampusCoverageMap({
             </p>
           </div>
 
-          <div className="flex items-center gap-4 text-xs shrink-0">
+          <div className="flex items-center gap-6 text-xs shrink-0">
+            <div className="relative w-16 h-16">
+              <svg className="w-16 h-16 transform -rotate-90" viewBox="0 0 36 36">
+                <path
+                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  className="text-slate-200 dark:text-slate-700"
+                />
+                <path
+                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeDasharray={`${coveragePercent}, 100`}
+                  className={coveragePercent >= 80 ? 'text-emerald-500' : coveragePercent >= 50 ? 'text-amber-500' : 'text-rose-500'}
+                />
+              </svg>
+              <div className="absolute inset-0 flex items-center justify-center">
+                <span className="text-sm font-bold text-slate-900 dark:text-white">{coveragePercent}%</span>
+              </div>
+            </div>
             <div className="text-right">
               <p className="text-[11px] font-medium text-slate-500">Live Coverage</p>
               <p className="text-sm font-bold text-slate-900 dark:text-white">
-                {coveredCount} / {totalPoints} Posts ({coveragePercent}%)
+                {coveredCount} / {totalPoints} Posts
               </p>
-            </div>
-            <div className="w-24 bg-slate-100 dark:bg-slate-800 rounded-full h-2.5 overflow-hidden">
-              <div
-                className={`h-2.5 rounded-full transition-all duration-500 ${
-                  coveragePercent >= 80 ? 'bg-emerald-500' : coveragePercent >= 50 ? 'bg-amber-500' : 'bg-rose-500'
-                }`}
-                style={{ width: `${coveragePercent}%` }}
-              />
             </div>
           </div>
         </div>
@@ -157,6 +177,10 @@ export function CampusCoverageMap({
             <span className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               Manned Post
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-blue-500" />
+              Assigned (Not Checked In)
             </span>
             <span className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-rose-400" />
@@ -198,7 +222,8 @@ export function CampusCoverageMap({
                 {/* Duty Posts in this Sector */}
                 <div className="grid gap-2.5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                   {gz.points.map((dp) => {
-                    const isManned = dp.isCovered
+                    const isManned = dp.isCovered && dp.status
+                    const isAssignedOnly = dp.isAssigned && !dp.status
                     const isSelected = selectedPost?.id === dp.id
 
                     return (
@@ -217,6 +242,8 @@ export function CampusCoverageMap({
                               className={`mt-0.5 p-1 rounded-md shrink-0 ${
                                 isManned
                                   ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                  : isAssignedOnly
+                                  ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
                                   : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
                               }`}
                             >
@@ -231,10 +258,20 @@ export function CampusCoverageMap({
                                   <ShieldCheck className="h-3 w-3 shrink-0" />
                                   <span>{dp.assignedGuardName || 'Assigned Guard'}</span>
                                 </p>
+                              ) : isAssignedOnly ? (
+                                <p className="text-[11px] text-blue-700 dark:text-blue-300 font-medium truncate mt-0.5 flex items-center gap-1">
+                                  <Users className="h-3 w-3 shrink-0" />
+                                  <span>{dp.assignedGuardName || 'Assigned'} (Not checked in)</span>
+                                </p>
                               ) : (
                                 <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium mt-0.5 flex items-center gap-1">
                                   <AlertTriangle className="h-3 w-3 shrink-0" />
                                   <span>Vacant / Unstaffed</span>
+                                </p>
+                              )}
+                              {dp.guardCount && dp.guardCount > 1 && (
+                                <p className="text-[10px] text-slate-500 mt-0.5">
+                                  {dp.guardCount} guards assigned
                                 </p>
                               )}
                             </div>
@@ -244,35 +281,47 @@ export function CampusCoverageMap({
                             className={`shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold border ${
                               isManned
                                 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                : isAssignedOnly
+                                ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200 dark:border-blue-800'
                                 : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200 dark:border-rose-800'
                             }`}
                           >
                             <span
                               className={`w-1.5 h-1.5 rounded-full ${
-                                isManned ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'
+                                isManned ? 'bg-emerald-500 animate-pulse' : isAssignedOnly ? 'bg-blue-500' : 'bg-rose-500'
                               }`}
                             />
-                            {isManned ? 'Manned' : 'Vacant'}
+                            {isManned ? 'Manned' : isAssignedOnly ? 'Assigned' : 'Vacant'}
                           </span>
                         </div>
 
                         {/* Expanded details when clicked */}
                         {isSelected && (
                           <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 space-y-1 animate-fade-in-up">
-                            {isManned ? (
+                            {isManned || isAssignedOnly ? (
                               <>
                                 <p>
                                   Badge ID: <strong className="font-mono text-slate-700 dark:text-slate-300">{dp.assignedGuardBadge || 'GT-001'}</strong>
                                 </p>
+                                {dp.guardCount && dp.guardCount > 1 && (
+                                  <p>
+                                    Guards Assigned: <strong className="text-slate-700 dark:text-slate-300">{dp.guardCount}</strong>
+                                  </p>
+                                )}
                                 {dp.signInTime && (
                                   <p>
                                     Checked In: <strong className="text-slate-700 dark:text-slate-300">{dp.signInTime}</strong>
                                   </p>
                                 )}
+                                {isAssignedOnly && (
+                                  <p className="text-blue-600 dark:text-blue-400 font-medium">
+                                    Guard assigned but not yet checked in
+                                  </p>
+                                )}
                               </>
                             ) : (
                               <p className="text-rose-600 dark:text-rose-400">
-                                No guard checked in for this post today.
+                                No guard assigned or checked in for this post today.
                               </p>
                             )}
                             <div className="pt-1 flex items-center justify-between">

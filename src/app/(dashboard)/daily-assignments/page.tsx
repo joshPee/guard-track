@@ -9,8 +9,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { PageHeader } from '@/components/ui/page-header'
 import { Breadcrumb } from '@/components/ui/breadcrumb'
 import { useSession } from 'next-auth/react'
-import { Calendar, MapPin, Clock, Download, Save, Users } from 'lucide-react'
+import { Calendar, MapPin, Clock, Download, Save, Users, Search } from 'lucide-react'
 import { toast } from '@/components/ui/toast'
+import { NumberTicker } from '@/components/magicui/number-ticker'
+import { Skeleton } from '@/components/ui/skeleton'
 
 interface Guard {
   id: string
@@ -22,6 +24,13 @@ interface Guard {
 interface DutyPoint {
   id: string
   name: string
+}
+
+interface Shift {
+  id: string
+  name: string
+  startTime: string
+  endTime: string
 }
 
 interface Assignment {
@@ -40,15 +49,18 @@ export default function DailyAssignmentsPage() {
   const [shift, setShift] = useState('day-shift')
   const [guards, setGuards] = useState<Guard[]>([])
   const [dutyPoints, setDutyPoints] = useState<DutyPoint[]>([])
+  const [shifts, setShifts] = useState<Shift[]>([])
   const [assignments, setAssignments] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [guardSearch, setGuardSearch] = useState('')
 
   const isSupervisor = session?.user?.role === 'SUPERVISOR'
 
   useEffect(() => {
     fetchGuards()
     fetchDutyPoints()
+    fetchShifts()
   }, [])
 
   useEffect(() => {
@@ -73,6 +85,19 @@ export default function DailyAssignmentsPage() {
       if (res.ok) {
         const data = await res.json()
         setDutyPoints(data)
+      }
+    } catch (e) { console.error(e) }
+  }
+
+  const fetchShifts = async () => {
+    try {
+      const res = await fetch('/api/shifts')
+      if (res.ok) {
+        const data: Shift[] = await res.json()
+        setShifts(data)
+        if (data.length > 0 && !data.some((s) => s.id === shift)) {
+          setShift(data[0].id)
+        }
       }
     } catch (e) { console.error(e) }
   }
@@ -129,6 +154,11 @@ export default function DailyAssignmentsPage() {
     }
   }
 
+  const activeShift = shifts.find((s) => s.id === shift)
+  const shiftLabel = activeShift
+    ? `${activeShift.name} (${activeShift.startTime} – ${activeShift.endTime})`
+    : shift === 'day-shift' ? 'Day Shift (05:30 – 17:30)' : 'Night Shift (17:30 – 05:30)'
+
   const exportAssignments = () => {
     const headers = ['Guard Name', 'Badge ID', 'Duty Point', 'Shift', 'Date']
     const rows = guards.map(guard => {
@@ -138,14 +168,14 @@ export default function DailyAssignmentsPage() {
         `"${guard.fullName}"`,
         `"${guard.badgeId}"`,
         `"${dutyPoint?.name || 'Unassigned'}"`,
-        shift === 'day-shift' ? 'Day Shift (05:30-17:30)' : 'Night Shift (17:30-05:30)',
+        `"${shiftLabel}"`,
         date,
       ]
     })
 
     const csvContent = [
       `PCC Security Department - Daily Duty Point Assignments`,
-      `Date: ${date}, Shift: ${shift === 'day-shift' ? 'Day Shift (05:30-17:30)' : 'Night Shift (17:30-05:30)'}`,
+      `Date: ${date}, Shift: ${shiftLabel}`,
       `Total Guards: ${guards.length}`,
       '',
       headers.join(','),
@@ -162,15 +192,23 @@ export default function DailyAssignmentsPage() {
     toast.success('Assignments exported to CSV')
   }
 
-  const shiftLabel = shift === 'day-shift' ? 'Day Shift (05:30 – 17:30)' : 'Night Shift (17:30 – 05:30)'
-
   const offDutyCount = Object.values(assignments).filter((dpId) => {
     const dp = dutyPoints.find((p) => p.id === dpId)
     return dpId === 'off-duty' || dp?.name.toLowerCase().includes('off duty')
   }).length
 
+  const dutyPointIdFor = (guard: Guard) =>
+    assignments[guard.id] || guard.defaultDutyPoint?.id || dutyPoints[0]?.id
+
+  const filteredGuards = guardSearch.trim() === ''
+    ? guards
+    : guards.filter((g) =>
+        g.fullName.toLowerCase().includes(guardSearch.toLowerCase()) ||
+        g.badgeId.toLowerCase().includes(guardSearch.toLowerCase())
+      )
+
   return (
-    <div className="space-y-4 pb-8">
+    <div className="space-y-4 pb-8 font-ibm-plex-sans">
       <Breadcrumb
         items={[
           { label: 'Operations' },
@@ -186,14 +224,14 @@ export default function DailyAssignmentsPage() {
         description="Assign duty points to guards for each shift"
         color="blue"
         stats={[
-          { label: 'Total Guards', value: guards.length },
-          { label: 'Assigned', value: Object.keys(assignments).length },
-          { label: 'Off Duty', value: offDutyCount },
-          { label: 'Shift', value: shift === 'day-shift' ? 'Day' : 'Night' },
+          { label: 'Total Guards', value: <NumberTicker value={guards.length} /> },
+          { label: 'Assigned', value: <NumberTicker value={Object.keys(assignments).length} /> },
+          { label: 'Off Duty', value: <NumberTicker value={offDutyCount} /> },
+          { label: 'Shift', value: activeShift?.name || (shift === 'day-shift' ? 'Day' : 'Night') },
         ]}
       />
 
-      <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
+      <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
         <CardContent className="p-4">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-3">
             <div className="grid grid-cols-2 sm:flex gap-2 sm:gap-3 flex-1">
@@ -219,8 +257,18 @@ export default function DailyAssignmentsPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="day-shift">Day (05:30 – 17:30)</SelectItem>
-                    <SelectItem value="night-shift">Night (17:30 – 05:30)</SelectItem>
+                    {shifts.length > 0 ? (
+                      shifts.map((s) => (
+                        <SelectItem key={s.id} value={s.id}>
+                          {s.name} ({s.startTime} – {s.endTime})
+                        </SelectItem>
+                      ))
+                    ) : (
+                      <>
+                        <SelectItem value="day-shift">Day (05:30 – 17:30)</SelectItem>
+                        <SelectItem value="night-shift">Night (17:30 – 05:30)</SelectItem>
+                      </>
+                    )}
                   </SelectContent>
                 </Select>
               </div>
@@ -251,25 +299,50 @@ export default function DailyAssignmentsPage() {
         </CardContent>
       </Card>
 
-      <Card className="border-slate-200 dark:border-slate-800">
-        <CardHeader>
-          <CardTitle className="text-base">
-            <Users className="h-4 w-4 mr-2 inline" />
-            Guard Assignments - {shiftLabel}
-          </CardTitle>
+      <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
+        <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <CardTitle className="text-base">
+              <Users className="h-4 w-4 mr-2 inline" />
+              Guard Assignments - {shiftLabel}
+            </CardTitle>
+            <div className="relative w-full sm:w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+              <Input
+                value={guardSearch}
+                onChange={(e) => setGuardSearch(e.target.value)}
+                placeholder="Search guard or badge..."
+                className="pl-8 h-8 text-xs bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700"
+              />
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="text-center py-8 text-slate-500">Loading assignments...</div>
+            <div className="space-y-2">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-4 p-3 border border-slate-200 dark:border-slate-700 rounded-lg">
+                  <Skeleton className="h-4 flex-1" />
+                  <Skeleton className="h-9 w-56" />
+                </div>
+              ))}
+            </div>
+          ) : filteredGuards.length === 0 ? (
+            <div className="py-10 text-center">
+              <Users className="h-8 w-8 mx-auto mb-2 text-slate-300 dark:text-slate-600" />
+              <p className="text-sm text-slate-500">
+                {guards.length === 0 ? 'No guards available' : 'No guards match your search'}
+              </p>
+            </div>
           ) : (
             <div className="space-y-2">
-              {guards.map(guard => {
-                const assignedDutyPointId = assignments[guard.id] || guard.defaultDutyPoint?.id || dutyPoints[0]?.id
+              {filteredGuards.map(guard => {
+                const assignedDutyPointId = dutyPointIdFor(guard)
                 const assignedDp = dutyPoints.find(dp => dp.id === assignedDutyPointId)
                 const isOffDuty = assignedDutyPointId === 'off-duty' || assignedDp?.name.toLowerCase().includes('off duty')
-                
+
                 return (
-                  <div key={guard.id} className="flex items-center gap-4 p-3 border border-slate-200 dark:border-slate-700 rounded-lg">
+                  <div key={guard.id} className={`flex items-center gap-4 p-3 border border-slate-200 dark:border-slate-700 rounded-lg transition-colors ${isOffDuty ? 'opacity-60 bg-slate-50/60 dark:bg-slate-800/30' : 'hover:border-slate-300 dark:hover:border-slate-600'}`}>
                     <div className="flex-1">
                       <div className="font-semibold text-sm flex items-center gap-2">
                         {guard.fullName}

@@ -13,6 +13,7 @@ import {
   Shield, BookOpen, Layers, CalendarX,
 } from 'lucide-react'
 import { toast } from '@/components/ui/toast'
+import { NumberTicker } from '@/components/magicui/number-ticker'
 import {
   Guard, DutyPoint, AttendanceRow, RecentBookEntry, LeaveInfo,
   StatusFilter, ShiftTypeFilter, SortMode, RosterStats,
@@ -730,7 +731,7 @@ export default function AttendancePage() {
   const completionPct = stats.total > 0 ? Math.round((stats.recorded / stats.total) * 100) : 0
 
   return (
-    <div className="space-y-4 pb-24 md:pb-8">
+    <div className="space-y-4 pb-24 md:pb-8 font-ibm-plex-sans">
       {/* Breadcrumb Navigation */}
       <Breadcrumb
         items={[
@@ -748,17 +749,17 @@ export default function AttendancePage() {
         description="Fast logbook digitizer and shift attendance roster"
         color="blue"
         stats={[
-          { label: 'Total Guards', value: stats.total },
+          { label: 'Total Guards', value: <NumberTicker value={stats.total} /> },
           { label: 'Logged In', value: `${stats.recorded}/${stats.total}` },
-          { label: 'Present', value: stats.present },
-          { label: 'Late', value: stats.late },
-          { label: 'Off / Leave', value: stats.off + stats.leave + stats.excused },
-          { label: 'Pending', value: stats.pending, highlight: stats.pending > 0 },
+          { label: 'Present', value: <NumberTicker value={stats.present} /> },
+          { label: 'Late', value: <NumberTicker value={stats.late} /> },
+          { label: 'Off / Leave', value: <NumberTicker value={stats.off + stats.leave + stats.excused} /> },
+          { label: 'Pending', value: <NumberTicker value={stats.pending} />, highlight: stats.pending > 0 },
         ]}
       />
 
       {/* Date & Shift Bar with View Toggle */}
-      <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
+      <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
         <CardContent className="p-3 sm:p-4">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-3">
             {/* Shift & Date Controls */}
@@ -838,7 +839,7 @@ export default function AttendancePage() {
           </div>
 
           {/* Progress Tracker Bar */}
-          <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500">
+          <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-500">
             <div className="flex items-center gap-2">
               <span className="font-semibold text-slate-700 dark:text-slate-300">
                 Logbook Progress:
@@ -847,13 +848,27 @@ export default function AttendancePage() {
                 {stats.recorded}/{stats.total} guards ({completionPct}%)
               </span>
             </div>
-            <div className="w-36 sm:w-48 bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
-              <div
-                className="bg-emerald-500 h-full rounded-full transition-all duration-300"
-                style={{ width: `${completionPct}%` }}
-              />
+            <div className="w-full sm:w-48 bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden flex">
+              {stats.total > 0 && (
+                <>
+                  <div className="bg-emerald-500 h-full transition-all duration-500" style={{ width: `${(stats.present / stats.total) * 100}%` }} title={`Present: ${stats.present}`} />
+                  <div className="bg-amber-500 h-full transition-all duration-500" style={{ width: `${(stats.late / stats.total) * 100}%` }} title={`Late: ${stats.late}`} />
+                  <div className="bg-rose-500 h-full transition-all duration-500" style={{ width: `${(stats.absent / stats.total) * 100}%` }} title={`Absent: ${stats.absent}`} />
+                  <div className="bg-slate-400 h-full transition-all duration-500" style={{ width: `${((stats.off + stats.leave + stats.excused) / stats.total) * 100}%` }} title={`Off/Leave: ${stats.off + stats.leave + stats.excused}`} />
+                </>
+              )}
             </div>
           </div>
+          {/* Status legend */}
+          {stats.total > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" />{stats.present} Present</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500" />{stats.late} Late</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-rose-500" />{stats.absent} Absent</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-400" />{stats.off + stats.leave + stats.excused} Off/Leave</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-200 dark:bg-slate-600 border border-slate-300 dark:border-slate-500" />{stats.pending} Pending</span>
+            </div>
+          )}
         </CardContent>
       </Card>
 

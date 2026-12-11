@@ -97,7 +97,7 @@ export function RosterMode(props: RosterModeProps) {
   const allFilteredSelected = filteredRows.length > 0 && selectedGuardIds.size === filteredRows.length
 
   return (
-    <Card className="animate-fade-in-up border-slate-200 dark:border-slate-800">
+    <Card className="animate-fade-in-up border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300 font-ibm-plex-sans">
       <CardHeader className="p-4 sm:p-6 pb-3 flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800">
         <div>
           <CardTitle className="text-base sm:text-lg">Shift Attendance Roster</CardTitle>
@@ -575,12 +575,12 @@ export function RosterMode(props: RosterModeProps) {
             {/* ------------------------------------------------------------- */}
             {/* DESKTOP VIEW (>= md): Full Data Table                         */}
             {/* ------------------------------------------------------------- */}
-            <div className="hidden md:block overflow-x-auto">
+            <div className="hidden md:block overflow-x-auto max-h-[70vh] overflow-y-auto rounded-lg">
               <table className="w-full min-w-[900px] table-enhanced">
                 <thead>
                   <tr className="border-b">
                     {isSupervisor && (
-                      <th className="p-2.5 text-center">
+                      <th className="p-2.5 text-center sticky top-0 z-10 bg-slate-50 dark:bg-slate-900">
                         <button
                           type="button"
                           onClick={toggleSelectAll}
@@ -592,13 +592,13 @@ export function RosterMode(props: RosterModeProps) {
                         </button>
                       </th>
                     )}
-                    <th className="text-left p-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Guard</th>
-                    <th className="text-left p-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Badge ID</th>
-                    <th className="text-left p-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Duty Point</th>
-                    <th className="text-left p-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Sign-In</th>
-                    <th className="text-left p-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
-                    <th className="text-left p-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Remarks</th>
-                    {isSupervisor && <th className="text-center p-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide">Actions</th>}
+                    <th className="text-left p-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide sticky top-0 z-10 bg-slate-50 dark:bg-slate-900">Guard</th>
+                    <th className="text-left p-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide sticky top-0 z-10 bg-slate-50 dark:bg-slate-900">Badge ID</th>
+                    <th className="text-left p-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide sticky top-0 z-10 bg-slate-50 dark:bg-slate-900">Duty Point</th>
+                    <th className="text-left p-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide sticky top-0 z-10 bg-slate-50 dark:bg-slate-900">Sign-In</th>
+                    <th className="text-left p-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide sticky top-0 z-10 bg-slate-50 dark:bg-slate-900">Status</th>
+                    <th className="text-left p-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide sticky top-0 z-10 bg-slate-50 dark:bg-slate-900">Remarks</th>
+                    {isSupervisor && <th className="text-center p-2.5 text-xs font-semibold text-slate-500 uppercase tracking-wide sticky top-0 z-10 bg-slate-50 dark:bg-slate-900">Actions</th>}
                   </tr>
                 </thead>
                 <tbody>

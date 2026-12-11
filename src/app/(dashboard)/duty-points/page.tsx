@@ -47,6 +47,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Breadcrumb } from '@/components/ui/breadcrumb'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/components/ui/toast'
+import { NumberTicker } from '@/components/magicui/number-ticker'
 
 interface Zone {
   id: string
@@ -201,6 +202,10 @@ export default function DutyPointsPage() {
     0
   )
 
+  const understaffedCount = dutyPoints.filter(
+    (dp) => dp.isActive && (dp._count?.guards ?? 0) < (dp.requiredGuards ?? 1)
+  ).length
+
   const handleOpenAdd = () => {
     setFormData({
       name: '',
@@ -283,7 +288,7 @@ export default function DutyPointsPage() {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4 sm:space-y-6 font-ibm-plex-sans">
       {/* Breadcrumb Navigation */}
       <Breadcrumb
         items={[
@@ -300,9 +305,10 @@ export default function DutyPointsPage() {
         description="Official list of campus security posts, patrol beats, and assigned zones"
         color="teal"
         stats={[
-          { label: 'Total Posts', value: dutyPoints.length },
-          { label: 'Campus Zones', value: zonesList.length },
-          { label: 'Assigned Guards', value: totalAssignedGuards },
+          { label: 'Total Posts', value: <NumberTicker value={dutyPoints.length} /> },
+          { label: 'Campus Zones', value: <NumberTicker value={zonesList.length} /> },
+          { label: 'Assigned Guards', value: <NumberTicker value={totalAssignedGuards} /> },
+          { label: 'Understaffed', value: <NumberTicker value={understaffedCount} />, highlight: understaffedCount > 0 },
         ]}
         actions={
           isSupervisor ? (
@@ -318,7 +324,7 @@ export default function DutyPointsPage() {
       />
 
       {/* Main Table View Container */}
-      <Card className="animate-fade-in-up border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <Card className="animate-fade-in-up border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden">
         {/* Table Toolbar */}
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Zone Filter Tabs */}
@@ -418,9 +424,29 @@ export default function DutyPointsPage() {
                 ))
               ) : sortedAndFiltered.length === 0 ? (
                 <tr>
-                  <td colSpan={isSupervisor ? 6 : 5} className="py-12 text-center text-slate-400">
-                    <Search className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                    <p>No duty points matching &quot;{search}&quot;</p>
+                  <td colSpan={isSupervisor ? 6 : 5} className="py-14 text-center">
+                    <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-3">
+                      <MapPin className="h-7 w-7 text-slate-400" />
+                    </div>
+                    <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+                      {dutyPoints.length === 0 ? 'No duty points created yet' : `No posts match "${search}"`}
+                    </p>
+                    <p className="text-xs text-slate-400 mt-1 mb-3">
+                      {dutyPoints.length === 0 ? 'Create your first duty post to start assigning guards' : 'Try a different search or zone filter'}
+                    </p>
+                    {dutyPoints.length === 0 && isSupervisor ? (
+                      <Button onClick={handleOpenAdd} size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5">
+                        <Plus className="h-3.5 w-3.5" />
+                        Add Duty Point
+                      </Button>
+                    ) : (
+                      <button
+                        onClick={() => { setSearch(''); setSelectedZone('ALL') }}
+                        className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline"
+                      >
+                        Clear filters
+                      </button>
+                    )}
                   </td>
                 </tr>
               ) : (

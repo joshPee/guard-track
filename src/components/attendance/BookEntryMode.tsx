@@ -77,7 +77,7 @@ export function BookEntryMode(props: BookEntryModeProps) {
 
   return (
     <div className="space-y-4">
-      <Card className="border-blue-200 dark:border-blue-900/50 bg-gradient-to-br from-blue-50/40 via-white to-slate-50 dark:from-blue-950/20 dark:via-slate-900 dark:to-slate-900 shadow-md">
+      <Card className="border-blue-200/80 dark:border-blue-900/50 bg-gradient-to-br from-blue-50/40 via-white/80 to-slate-50 dark:from-blue-950/20 dark:via-slate-900/80 dark:to-slate-900/80 backdrop-blur-sm shadow-md hover:shadow-lg transition-shadow duration-300 font-ibm-plex-sans">
         <CardHeader className="pb-2 pt-4 px-4 sm:px-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -472,7 +472,7 @@ export function BookEntryMode(props: BookEntryModeProps) {
       </Card>
 
       {/* RECENTLY LOGGED ENTRIES (Live Cross-Check with the Physical Book) */}
-      <Card className="border-slate-200 dark:border-slate-800">
+      <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm font-ibm-plex-sans">
         <CardHeader className="py-3 px-4 sm:px-6 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between">
           <div className="flex items-center gap-2">
             <Clock className="h-4 w-4 text-slate-500" />

@@ -475,7 +475,7 @@ export default function SettingsPage() {
   const isSupervisor = session?.user?.role === 'SUPERVISOR'
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4 sm:space-y-6 font-ibm-plex-sans">
       {/* Breadcrumb Navigation */}
       <Breadcrumb
         items={[
@@ -500,7 +500,7 @@ export default function SettingsPage() {
 
       <div className="space-y-4 sm:space-y-6">
         {/* Organization Settings */}
-        <Card className="animate-fade-in-up border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <Card className="animate-fade-in-up border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden">
           <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80">
             <div className="flex items-center gap-2.5">
               <span className="p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800">
@@ -546,7 +546,7 @@ export default function SettingsPage() {
         </Card>
 
         {/* Shift Settings */}
-        <Card className="animate-fade-in-up animation-delay-1 border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <Card className="animate-fade-in-up animation-delay-1 border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden">
           <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80">
             <div className="flex items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5">
@@ -761,7 +761,7 @@ export default function SettingsPage() {
         </Card>
 
         {/* System User Accounts */}
-        <Card className="animate-fade-in-up animation-delay-2 border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <Card className="animate-fade-in-up animation-delay-2 border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden">
           <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80">
             <div className="flex items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5">
@@ -932,7 +932,7 @@ export default function SettingsPage() {
         </Card>
 
         {/* Alert Settings */}
-        <Card className="animate-fade-in-up animation-delay-3 border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <Card className="animate-fade-in-up animation-delay-3 border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden">
           <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80">
             <div className="flex items-center gap-2.5">
               <span className="p-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800">

@@ -74,6 +74,24 @@
   50% { box-shadow: 0 0 16px 4px rgba(148, 163, 184, 0.12); }
 }
 
+/* Magic UI-style keyframes */
+@keyframes marquee {
+  to { transform: translateX(calc(-100% - var(--gap, 1rem))); }
+}
+
+@keyframes marquee-vertical {
+  to { transform: translateY(calc(-100% - var(--gap, 1rem))); }
+}
+
+@keyframes border-beam {
+  100% { offset-distance: 100%; }
+}
+
+@keyframes shimmer-slide {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
 /* Entrance animation utility classes */
 .animate-fade-in-up {
   animation: fadeInUp 0.5s ease-out both;

@@ -14,7 +14,7 @@ export type PageHeaderColor =
 
 export interface PageHeaderStat {
   label: string
-  value: string | number
+  value: React.ReactNode
   highlight?: boolean
 }
 
@@ -165,7 +165,7 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        'relative overflow-hidden rounded-2xl border border-slate-800/80 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 p-6 md:p-8 text-white shadow-2xl backdrop-blur-xl',
+        'relative overflow-hidden rounded-2xl border border-slate-800/80 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 p-6 md:p-8 text-white shadow-2xl backdrop-blur-xl font-ibm-plex-sans',
         className
       )}
     >

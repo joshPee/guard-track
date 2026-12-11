@@ -46,7 +46,7 @@ export function PortalOverviewStrip() {
   const e = data.equipment
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 font-ibm-plex-sans">
       <div className="flex items-center justify-between px-1">
         <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">
           Campus-Wide Live

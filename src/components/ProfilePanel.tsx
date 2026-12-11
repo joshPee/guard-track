@@ -183,7 +183,7 @@ export function ProfilePanel({
     .toUpperCase()
 
   return (
-    <div className="space-y-4 pb-8">
+    <div className="space-y-4 pb-8 font-ibm-plex-sans">
       <Breadcrumb
         items={[
           { label: 'Account' },
@@ -202,7 +202,7 @@ export function ProfilePanel({
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Identity Card */}
-        <Card className="lg:col-span-1 border-slate-200 dark:border-slate-800">
+        <Card className="lg:col-span-1 border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
           <CardContent className="p-6 flex flex-col items-center text-center space-y-4">
             <div className="relative">
               <div className="w-24 h-24 rounded-full overflow-hidden bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-2xl font-bold shadow-lg border-4 border-white dark:border-slate-900">
@@ -276,7 +276,7 @@ export function ProfilePanel({
         {/* Editable sections */}
         <div className="lg:col-span-2 space-y-4">
           {/* Name form */}
-          <Card className="border-slate-200 dark:border-slate-800">
+          <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
             <CardHeader>
               <CardTitle className="text-base">Display Name</CardTitle>
             </CardHeader>
@@ -305,7 +305,7 @@ export function ProfilePanel({
 
           {/* Password form — admin-managed accounts only */}
           {showPasswordForm && (
-          <Card className="border-slate-200 dark:border-slate-800">
+          <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
             <CardHeader>
               <CardTitle className="text-base">Change Password</CardTitle>
             </CardHeader>

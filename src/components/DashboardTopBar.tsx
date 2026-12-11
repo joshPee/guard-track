@@ -22,6 +22,7 @@ import Link from 'next/link'
 import { LogOut, Sun, Moon, Search, User } from 'lucide-react'
 import { useState } from 'react'
 import { useTheme } from '@/components/theme-provider'
+import { LiveClock } from '@/components/dashboard/live-clock'
 
 export function DashboardTopBar() {
   const { data: session } = useSession()
@@ -78,6 +79,11 @@ export function DashboardTopBar() {
               ⌘K
             </kbd>
           </Button>
+
+          {/* Live Clock */}
+          <div className="hidden lg:block">
+            <LiveClock />
+          </div>
 
           {/* Theme Toggle Button */}
           <Button
