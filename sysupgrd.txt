@@ -1,0 +1,241 @@
+PROJECT: SECURITY OPERATIONS MANAGEMENT SYSTEM
+
+OBJECTIVE
+
+Upgrade the existing Security Operations Management System into a modern, comprehensive, enterprise-grade security management platform.
+
+IMPORTANT: This is an existing application. Do not rebuild the project from scratch.
+
+Some modules already exist and are functional. Others require renaming, redesigning, feature upgrades or complete development.
+
+Your first responsibility is to understand the existing application before making changes.
+
+CORE DEVELOPMENT INSTRUCTIONS
+
+1. Inspect the entire existing project structure.
+2. Identify all existing pages, components, database tables, API routes, authentication mechanisms and application workflows.
+3. Map existing functionality against the proposed navigation structure.
+4. Identify modules that need:
+   - Renaming only.
+   - UI/UX improvements.
+   - Functional upgrades.
+   - Additional features.
+   - Complete development.
+5. Preserve existing working functionality.
+6. Reuse existing components, database structures and services wherever appropriate.
+7. Avoid creating duplicate pages, database tables, API endpoints or components.
+8. Do not introduce unnecessary dependencies.
+9. Maintain existing authentication and database connections unless an upgrade is necessary.
+10. Ensure every module integrates properly with the rest of the application.
+
+SIDEBAR STRUCTURE
+
+MAIN MENU
+- Dashboard
+- Live Operations
+- Duty Roster
+- Post & Deployment
+- Personnel Management
+- Attendance & Roll Call
+
+OPERATIONS & RESPONSE
+- Incident Management
+- Response Operations
+- Occurrence Book
+- Shift Handover
+- Daily Activity Reports
+
+ASSET & ACCESS CONTROL
+- Visitor Management
+- Equipment & Asset Register
+
+ADMINISTRATION & INSIGHTS
+- Analytics & Reports
+- Disciplinary Records
+- Training & Assessment
+- Audit Trail
+
+SYSTEM
+- Users & Roles
+- System Settings
+
+PHASED IMPLEMENTATION
+
+Implement the project in the following phases.
+
+PHASE 0: EXISTING SYSTEM AUDIT
+
+Before writing or modifying code:
+
+- Inspect the existing application.
+- Identify existing modules and their current functionality.
+- Review the database schema and relationships.
+- Review authentication and authorization.
+- Identify reusable UI components.
+- Review existing navigation and routing.
+- Identify incomplete or non-functional features.
+- Identify database inconsistencies and technical debt.
+
+Deliverable:
+A system audit report showing:
+- Existing modules.
+- Proposed module names.
+- Current functionality.
+- Required improvements.
+- Missing features.
+- Recommended implementation approach.
+
+Do not begin Phase 1 until the audit is complete.
+
+PHASE 1: APPLICATION STRUCTURE & NAVIGATION
+
+- Implement the revised sidebar.
+- Rename existing pages where necessary.
+- Organize modules according to the approved navigation.
+- Introduce consistent page layouts.
+- Implement collapsible sidebar categories.
+- Add active navigation states.
+- Add notification badges where appropriate.
+- Ensure responsive desktop, tablet and mobile layouts.
+- Establish consistent page headers, breadcrumbs and action buttons.
+
+PHASE 2: CORE OPERATIONS
+
+Focus on:
+
+1. Dashboard
+2. Live Operations
+3. Duty Roster
+4. Post & Deployment
+5. Personnel Management
+6. Attendance & Roll Call
+
+Prioritize operational visibility, scheduling, personnel accountability and deployment management.
+
+PHASE 3: OPERATIONS & RESPONSE
+
+Develop and upgrade:
+
+1. Incident Management
+2. Response Operations
+3. Occurrence Book
+4. Shift Handover
+5. Daily Activity Reports
+
+Introduce structured reporting, incident tracking, response assignments, investigation workflows and supervisory approvals.
+
+PHASE 4: ASSET & ACCESS CONTROL
+
+Develop and upgrade:
+
+1. Visitor Management
+2. Equipment & Asset Register
+
+Introduce proper record keeping, equipment issuance and returns, asset tracking and access accountability.
+
+PHASE 5: ADMINISTRATION & INSIGHTS
+
+Develop and upgrade:
+
+1. Analytics & Reports
+2. Disciplinary Records
+3. Training & Assessment
+4. Audit Trail
+
+Introduce management reports, performance indicators, disciplinary history, training records and comprehensive activity tracking.
+
+PHASE 6: SYSTEM ADMINISTRATION & SECURITY
+
+Develop and upgrade:
+
+1. Users & Roles
+2. System Settings
+
+Implement:
+- Role-based access control.
+- Permission management.
+- User activity monitoring.
+- Secure authentication.
+- Session management.
+- System configuration.
+- Data protection.
+- Administrative controls.
+
+PHASE 7: INTEGRATION, TESTING & OPTIMIZATION
+
+- Verify all modules communicate correctly.
+- Test database relationships.
+- Test role-based permissions.
+- Verify CRUD operations.
+- Test forms and validation.
+- Check responsive layouts.
+- Identify and resolve bugs.
+- Optimize database queries.
+- Review loading states and error handling.
+- Verify application security.
+- Remove redundant code and unused components.
+
+IMPLEMENTATION RULES
+
+This is a phased project.
+
+Do not attempt to implement every phase in one operation.
+
+For each phase:
+
+1. Review the existing implementation.
+2. Identify reusable functionality.
+3. Define the required modifications.
+4. Implement the phase.
+5. Test all affected features.
+6. Fix errors before proceeding.
+7. Provide a summary of completed work.
+8. Identify outstanding tasks.
+
+Do not proceed automatically to the next phase.
+
+Wait for my approval before starting another phase.
+
+DESIGN DIRECTION
+
+The application should have a professional enterprise security operations interface.
+
+Design principles:
+
+- Clean, modern and structured interface.
+- Professional navy, white and subtle blue colour palette.
+- Consistent typography.
+- Lucide icons.
+- Clear data tables.
+- Well-designed dashboard cards.
+- Interactive charts.
+- Responsive layouts.
+- Consistent modal and drawer designs.
+- Clear status indicators.
+- Proper loading, empty and error states.
+
+Avoid unnecessary gradients, excessive animations and overcrowded interfaces.
+
+QUALITY EXPECTATIONS
+
+Every page must be functional.
+
+Do not create decorative buttons without working actions.
+
+Do not use hardcoded statistics where actual database records should be displayed.
+
+Do not introduce mock data into production workflows.
+
+Ensure forms save correctly, tables retrieve actual records and actions update the database.
+
+Maintain existing data integrity throughout the upgrade.
+
+FINAL INSTRUCTION
+
+Start with PHASE 0 ONLY.
+
+Inspect the existing project and produce a detailed system audit.
+
+Do not modify application code until you have presented the audit and received approval.
+
+After approval, proceed with Phase 1 and continue sequentially.

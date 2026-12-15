@@ -9,7 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { PageHeader } from '@/components/ui/page-header'
 import { Breadcrumb } from '@/components/ui/breadcrumb'
 import { useSession } from 'next-auth/react'
-import { Calendar, MapPin, Clock, Download, Save, Users, Search } from 'lucide-react'
+import Link from 'next/link'
+import { Calendar, MapPin, Download, Save, Users, Search } from 'lucide-react'
 import { toast } from '@/components/ui/toast'
 import { NumberTicker } from '@/components/magicui/number-ticker'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -211,8 +212,8 @@ export default function DailyAssignmentsPage() {
     <div className="space-y-4 pb-8 font-ibm-plex-sans">
       <Breadcrumb
         items={[
-          { label: 'Operations' },
-          { label: 'Daily Duty Assignments' },
+          { label: 'Main Menu' },
+          { label: 'Duty Roster' },
         ]}
         backHref="/dashboard"
         backLabel="Dashboard"
@@ -220,7 +221,7 @@ export default function DailyAssignmentsPage() {
 
       <PageHeader
         icon={MapPin}
-        title="Daily Duty Point Assignments"
+        title="Duty Roster"
         description="Assign duty points to guards for each shift"
         color="blue"
         stats={[
@@ -229,6 +230,15 @@ export default function DailyAssignmentsPage() {
           { label: 'Off Duty', value: <NumberTicker value={offDutyCount} /> },
           { label: 'Shift', value: activeShift?.name || (shift === 'day-shift' ? 'Day' : 'Night') },
         ]}
+        actions={
+          <Link
+            href="/schedule"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold shadow-sm transition-all"
+          >
+            <Calendar className="h-3.5 w-3.5" />
+            Schedule Planner
+          </Link>
+        }
       />
 
       <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">

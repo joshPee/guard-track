@@ -12,12 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { FileDown, Loader2, Calendar, FileText, ChevronDown, TrendingUp } from 'lucide-react'
 import { toast } from '@/components/ui/toast'
-import {
-  exportGuardDossierPDF,
-  exportSingleGuardWeeklyPDF,
-  exportSingleGuardMonthlyPDF,
-  GuardDossierData
-} from '@/lib/pdf-export'
+import type { GuardDossierData } from '@/lib/pdf-export'
 
 export function ExportGuardDossierButton({
   data,
@@ -35,6 +30,7 @@ export function ExportGuardDossierButton({
     try {
       setDownloading(true)
       setDownloadLabel('Generating Dossier...')
+      const { exportGuardDossierPDF } = await import('@/lib/pdf-export')
       exportGuardDossierPDF(data)
       toast.success(
         `Career dossier for ${data.guard.fullName} generated and downloaded.`,
@@ -69,6 +65,7 @@ export function ExportGuardDossierButton({
         return
       }
 
+      const { exportSingleGuardWeeklyPDF } = await import('@/lib/pdf-export')
       exportSingleGuardWeeklyPDF(guardItem, reportData.days, mondayStr)
       toast.success(`Weekly attendance report for ${data.guard.fullName} exported.`, 'Weekly Report')
     } catch (error) {
@@ -98,6 +95,7 @@ export function ExportGuardDossierButton({
         return
       }
 
+      const { exportSingleGuardMonthlyPDF } = await import('@/lib/pdf-export')
       exportSingleGuardMonthlyPDF(guardItem, reportData.days, monthStr)
       toast.success(`Monthly attendance report for ${data.guard.fullName} exported.`, 'Monthly Report')
     } catch (error) {

@@ -28,20 +28,14 @@ import {
 import { PageHeader } from '@/components/ui/page-header'
 import { Breadcrumb } from '@/components/ui/breadcrumb'
 import dynamic from 'next/dynamic'
+import Link from 'next/link'
 
 const ReportInsights = dynamic(
   () => import('@/components/reports/report-insights').then((m) => m.ReportInsights),
   { ssr: false, loading: () => <div className="h-40 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" /> }
 )
 import { toast } from '@/components/ui/toast'
-import {
-  exportDailyReportPDF,
-  exportWeeklyReportPDF,
-  exportMonthlyReportPDF,
-  exportSingleGuardWeeklyPDF,
-  exportSingleGuardMonthlyPDF,
-  GuardReportItem,
-} from '@/lib/pdf-export'
+import type { GuardReportItem } from '@/lib/pdf-export'
 import {
   exportDailyReportCSV,
   exportWeeklyReportCSV,
@@ -161,13 +155,21 @@ export default function ReportsPage() {
   const selectedGuardObj = guards.find(g => g.id === guard)
   const selectedGuardName = selectedGuardObj?.fullName
 
-  // PDF Export handler
-  const handleExportPDF = (targetGuardItem?: GuardReportItem) => {
+  // PDF Export handler — jspdf is heavy, so the module is loaded on demand
+  const handleExportPDF = async (targetGuardItem?: GuardReportItem) => {
     if (!reportData) {
       toast.warning('No report data available to export.', 'Export PDF')
       return
     }
     try {
+      const {
+        exportDailyReportPDF,
+        exportWeeklyReportPDF,
+        exportMonthlyReportPDF,
+        exportSingleGuardWeeklyPDF,
+        exportSingleGuardMonthlyPDF,
+      } = await import('@/lib/pdf-export')
+
       if (tab === 'daily') {
         exportDailyReportPDF(reportData, date, shift, selectedGuardName)
       } else if (tab === 'weekly') {
@@ -258,8 +260,8 @@ export default function ReportsPage() {
       {/* Breadcrumb Navigation */}
       <Breadcrumb
         items={[
-          { label: 'Reports' },
-          { label: 'Attendance Reports' },
+          { label: 'Administration & Insights' },
+          { label: 'Analytics & Reports' },
         ]}
         backHref="/dashboard"
         backLabel="Dashboard"
@@ -267,9 +269,18 @@ export default function ReportsPage() {
 
       <PageHeader
         icon={FileBarChart}
-        title="Attendance Reports"
-        description="Generate, preview, and export weekly and monthly reports for each guard or all guards as a whole"
+        title="Analytics & Reports"
+        description="Generate, preview, and export daily, weekly and monthly reports for each guard or all guards as a whole"
         color="blue"
+        actions={
+          <Link
+            href="/heatmap"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold shadow-sm transition-all"
+          >
+            <Calendar className="h-3.5 w-3.5" />
+            Attendance Heatmap
+          </Link>
+        }
       />
 
       {/* Tab Switcher */}

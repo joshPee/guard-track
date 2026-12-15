@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import {
   Dialog,
@@ -20,7 +21,18 @@ import {
   Contact,
   ClipboardList,
   Clock,
-
+  Radar,
+  ShieldAlert,
+  Siren,
+  BookOpen,
+  ArrowLeftRight,
+  IdCard,
+  Package,
+  BarChart3,
+  Gavel,
+  GraduationCap,
+  ScrollText,
+  UserCog,
   Search,
   User,
 } from 'lucide-react'
@@ -46,19 +58,32 @@ interface GuardItem {
 type PaletteItem = PageItem | GuardItem
 
 const PAGES: PageItem[] = [
-  { kind: 'page', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, keywords: 'home overview command' },
-  { kind: 'page', label: 'Attendance Register', href: '/attendance', icon: Shield, keywords: 'roster logbook sign-in' },
+  { kind: 'page', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, keywords: 'home overview command secops' },
+  { kind: 'page', label: 'Live Operations', href: '/live-operations', icon: Radar, keywords: 'live status duty points on duty deployed' },
+  { kind: 'page', label: 'Duty Roster', href: '/daily-assignments', icon: ClipboardList, keywords: 'duty roster assignments postings daily' },
+  { kind: 'page', label: 'Post & Deployment', href: '/duty-points', icon: MapPin, keywords: 'posts locations zones deployment duty points' },
+  { kind: 'page', label: 'Personnel Management', href: '/guards', icon: Users, keywords: 'guards staff personnel badge profiles' },
+  { kind: 'page', label: 'Attendance & Roll Call', href: '/attendance', icon: Shield, keywords: 'roster logbook sign-in roll call register' },
+  { kind: 'page', label: 'Incident Management', href: '/incidents', icon: ShieldAlert, keywords: 'incidents reports security events' },
+  { kind: 'page', label: 'Response Operations', href: '/response-operations', icon: Siren, keywords: 'response dispatch emergency reaction' },
+  { kind: 'page', label: 'Occurrence Book', href: '/occurrence-book', icon: BookOpen, keywords: 'occurrence book log register OB' },
+  { kind: 'page', label: 'Shift Handover', href: '/shift-handover', icon: ArrowLeftRight, keywords: 'handover shift changeover' },
+  { kind: 'page', label: 'Daily Activity Reports', href: '/daily-activity-reports', icon: FileText, keywords: 'daily report DAR activity summary' },
+  { kind: 'page', label: 'Visitor Management', href: '/visitor-management', icon: IdCard, keywords: 'visitors guests access' },
+  { kind: 'page', label: 'Equipment & Asset Register', href: '/equipment-assets', icon: Package, keywords: 'equipment assets inventory register' },
+  { kind: 'page', label: 'Analytics & Reports', href: '/reports', icon: BarChart3, keywords: 'pdf csv export weekly monthly daily activity analytics' },
+  { kind: 'page', label: 'Disciplinary Records', href: '/disciplinary-records', icon: Gavel, keywords: 'disciplinary warnings sanctions' },
+  { kind: 'page', label: 'Training & Assessment', href: '/training-assessment', icon: GraduationCap, keywords: 'training assessment certification drills' },
+  { kind: 'page', label: 'Audit Trail', href: '/audit-trail', icon: ScrollText, keywords: 'audit log activity history' },
+  { kind: 'page', label: 'Users & Roles', href: '/users-roles', icon: UserCog, keywords: 'users roles permissions accounts' },
+  { kind: 'page', label: 'System Settings', href: '/settings', icon: Settings, keywords: 'config shifts alerts organization users roles' },
+  // Auxiliary / utility pages
+  { kind: 'page', label: 'Schedule Planner', href: '/schedule', icon: CalendarIcon, keywords: 'calendar planner shifts monthly roster' },
+  { kind: 'page', label: 'Leave & Exeats', href: '/leave', icon: CalendarCheck, keywords: 'leave exeat casual medical approvals' },
   { kind: 'page', label: 'Check-In Kiosk', href: '/check-in', icon: Clock, keywords: 'kiosk tablet punch clock self check-in' },
-  { kind: 'page', label: 'Guard Personnel', href: '/guards', icon: Users, keywords: 'guards staff personnel badge' },
-  { kind: 'page', label: 'Duty Points', href: '/duty-points', icon: MapPin, keywords: 'posts locations zones' },
-  { kind: 'page', label: 'Guard Directory', href: '/directory', icon: Contact, keywords: 'personnel directory roster assign' },
-  { kind: 'page', label: 'Daily Assignments', href: '/assignments', icon: ClipboardList, keywords: 'duty roster schedule' },
-
-  { kind: 'page', label: 'Leave & Exeats', href: '/leave', icon: CalendarCheck, keywords: 'leave exeat casual medical' },
-  { kind: 'page', label: 'Attendance Heatmap', href: '/heatmap', icon: CalendarDays, keywords: 'calendar attendance history' },
-  { kind: 'page', label: 'Schedule', href: '/schedule', icon: CalendarIcon, keywords: 'calendar planner shifts' },
-  { kind: 'page', label: 'Reports', href: '/reports', icon: FileText, keywords: 'pdf csv export weekly monthly' },
-  { kind: 'page', label: 'Settings', href: '/settings', icon: Settings, keywords: 'config shifts alerts organization' },
+  { kind: 'page', label: 'Attendance Heatmap', href: '/heatmap', icon: CalendarDays, keywords: 'calendar attendance history grid' },
+  { kind: 'page', label: 'Guard Directory', href: '/directory', icon: Contact, keywords: 'personnel directory public portal assign' },
+  { kind: 'page', label: 'Public Roster', href: '/assignments', icon: ClipboardList, keywords: 'public roster assignments print whatsapp' },
   { kind: 'page', label: 'My Profile', href: '/profile', icon: User, keywords: 'account password name' },
 ]
 
@@ -219,10 +244,9 @@ export function CommandPalette() {
                         })()}
                       </span>
                     ) : (
-                      <span className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-[10px] font-bold overflow-hidden shrink-0">
+                      <span className="relative flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-[10px] font-bold overflow-hidden shrink-0">
                         {item.photoUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={item.photoUrl} alt={item.label} className="w-full h-full object-cover object-top" />
+                          <Image src={item.photoUrl} alt={item.label} fill sizes="32px" className="object-cover object-top" />
                         ) : (
                           getInitials(item.label)
                         )}

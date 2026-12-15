@@ -48,7 +48,7 @@ export function PortalNavbar({
             </div>
             <div className="min-w-0 flex items-center gap-2">
               <span className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight whitespace-nowrap">
-                PCC Security Unit
+                PCC SecOps
               </span>
               {subtitle && (
                 <span className="hidden lg:inline text-slate-300 dark:text-slate-700">·</span>

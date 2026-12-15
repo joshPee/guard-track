@@ -173,7 +173,7 @@ export default function AttendanceHeatmapPage() {
     <div className="space-y-4 sm:space-y-6 font-ibm-plex-sans">
       <Breadcrumb
         items={[
-          { label: 'Operations' },
+          { label: 'Administration & Insights' },
           { label: 'Attendance Heatmap' },
         ]}
         backHref="/dashboard"
@@ -182,7 +182,7 @@ export default function AttendanceHeatmapPage() {
 
       <PageHeader
         icon={CalendarDays}
-        title="Attendance Heatmap Calendar"
+        title="Attendance Heatmap"
         description="Visual attendance patterns across the month"
         color="blue"
       />

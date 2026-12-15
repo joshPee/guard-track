@@ -14,28 +14,26 @@ export async function GET(req: Request) {
     const date = searchParams.get('date') || new Date().toISOString().split('T')[0]
     const shiftId = searchParams.get('shiftId')
 
-    const records = await prisma.attendanceRecord.findMany({
-      where: {
-        shiftDate: new Date(date),
-        shiftId: shiftId || undefined,
-      },
-    })
+    const [byStatus, totalGuards] = await Promise.all([
+      prisma.attendanceRecord.groupBy({
+        by: ['status'],
+        where: {
+          shiftDate: new Date(date),
+          shiftId: shiftId || undefined,
+        },
+        _count: { _all: true },
+      }),
+      prisma.guard.count({ where: { status: 'ACTIVE' } }),
+    ])
 
-    const present = records.filter(r => r.status === 'PRESENT').length
-    const late = records.filter(r => r.status === 'LATE').length
-    const absent = records.filter(r => r.status === 'ABSENT').length
-
-    const totalGuards = await prisma.guard.count({
-      where: { status: 'ACTIVE' },
-    })
-
-    const notSignedIn = totalGuards - records.length
+    const countFor = (s: string) => byStatus.find((r) => r.status === s)?._count._all || 0
+    const signedIn = byStatus.reduce((sum, r) => sum + r._count._all, 0)
 
     return NextResponse.json({
-      present,
-      late,
-      absent,
-      notSignedIn,
+      present: countFor('PRESENT'),
+      late: countFor('LATE'),
+      absent: countFor('ABSENT'),
+      notSignedIn: totalGuards - signedIn,
       total: totalGuards,
     })
   } catch (error) {

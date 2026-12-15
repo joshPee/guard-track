@@ -73,7 +73,7 @@ export function GuardAttendanceStreaks() {
 
             // Calculate current streak (from today backwards)
             const today = new Date().toISOString().split('T')[0]
-            let checkDate = new Date()
+            const checkDate = new Date()
 
             while (true) {
               const dateStr = checkDate.toISOString().split('T')[0]

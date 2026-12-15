@@ -16,7 +16,8 @@ import {
 import { PageHeader } from '@/components/ui/page-header'
 import { Breadcrumb } from '@/components/ui/breadcrumb'
 import { useSession } from 'next-auth/react'
-import { Calendar, ChevronLeft, ChevronRight, Users, MapPin, Plus, X, AlertCircle, Loader2 } from 'lucide-react'
+import Link from 'next/link'
+import { Calendar, ChevronLeft, ChevronRight, Users, MapPin, Plus, X, AlertCircle, Loader2, ClipboardList } from 'lucide-react'
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, addMonths, subMonths, startOfWeek, endOfWeek } from 'date-fns'
 import { toast } from '@/components/ui/toast'
 import { NumberTicker } from '@/components/magicui/number-ticker'
@@ -276,8 +277,8 @@ export default function ScheduleCalendarPage() {
     <div className="space-y-4 sm:space-y-6 font-ibm-plex-sans">
       <Breadcrumb
         items={[
-          { label: 'Operations' },
-          { label: 'Guard Schedule' },
+          { label: 'Main Menu' },
+          { label: 'Schedule Planner' },
         ]}
         backHref="/dashboard"
         backLabel="Dashboard"
@@ -285,7 +286,7 @@ export default function ScheduleCalendarPage() {
 
       <PageHeader
         icon={Calendar}
-        title="Guard Schedule Calendar"
+        title="Schedule Planner"
         description="Visual guard duty assignments and schedule planning"
         color="blue"
         stats={[
@@ -294,6 +295,15 @@ export default function ScheduleCalendarPage() {
           { label: 'Assignments', value: <NumberTicker value={assignments.length} /> },
           { label: 'Guard-Days', value: <NumberTicker value={uniqueGuardCount} /> },
         ]}
+        actions={
+          <Link
+            href="/daily-assignments"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold shadow-sm transition-all"
+          >
+            <ClipboardList className="h-3.5 w-3.5" />
+            Duty Roster
+          </Link>
+        }
       />
 
       {/* Controls */}

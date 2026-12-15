@@ -13,13 +13,25 @@ model User {
   email             String             @unique
   passwordHash      String
   role              UserRole
+  permissions       String[]           @default([])
   shiftScope        String?
   photoUrl          String?
   isActive          Boolean            @default(true)
+  lastLoginAt       DateTime?
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
   auditLogs         AttendanceAudit[]
   attendanceRecords AttendanceRecord[] @relation("RecordedBy")
+  incidentsReported Incident[]         @relation("IncidentReportedBy")
+  incidentsAssigned Incident[]         @relation("IncidentAssignedTo")
+  occurrencesReported OccurrenceEntry[] @relation("OccurrenceReportedBy")
+  handoversOutgoing  ShiftHandover[]   @relation("HandoverOutgoing")
+  handoversIncoming  ShiftHandover[]   @relation("HandoverIncoming")
+  reportsPrepared    DailyReport[]     @relation("ReportPreparedBy")
+  reportsApproved    DailyReport[]     @relation("ReportApprovedBy")
+  disciplinaryIssued DisciplinaryRecord[] @relation("DisciplinaryIssuedBy")
+  trainingRecorded   TrainingRecord[]  @relation("TrainingRecordedBy")
+  auditEntries       AuditLog[]        @relation("AuditActor")
 
   @@map("users")
 }
@@ -42,6 +54,11 @@ model Guard {
   leaveRecords       LeaveRecord[]
   defaultDutyPoint   DutyPoint?               @relation(fields: [defaultDutyPointId], references: [id])
   dailyAssignments   DailyDutyAssignment[]
+  incidents          Incident[]
+  incidentsAssigned  Incident[]               @relation("IncidentAssignedGuard")
+  occurrences        OccurrenceEntry[]
+  disciplinaryRecords DisciplinaryRecord[]
+  trainingRecords    TrainingRecord[]
 
   @@map("guards")
 }
@@ -68,6 +85,8 @@ model DutyPoint {
   zone               Zone                   @relation(fields: [zoneId], references: [id])
   guards             Guard[]
   dailyAssignments   DailyDutyAssignment[]
+  incidents          Incident[]
+  occurrences        OccurrenceEntry[]
 
   @@map("duty_points")
 }
@@ -82,6 +101,10 @@ model Shift {
   updatedAt         DateTime               @updatedAt
   attendanceRecords  AttendanceRecord[]
   dailyAssignments   DailyDutyAssignment[]
+  incidents          Incident[]
+  occurrences        OccurrenceEntry[]
+  handovers          ShiftHandover[]
+  dailyReports       DailyReport[]
 
   @@map("shifts")
 }
@@ -142,6 +165,172 @@ model LeaveRecord {
   @@map("leave_records")
 }
 
+model Incident {
+  id              String            @id @default(cuid())
+  title           String
+  summary         String
+  description     String?
+  category        String?
+  severity        IncidentSeverity  @default(INFO)
+  status          IncidentStatus    @default(REPORTED)
+  incidentDate    DateTime
+  shiftId         String?
+  dutyPointId     String?
+  dutyPointName   String?
+  guardId         String?
+  guardName       String?
+  reportedById    String?
+  reportedByName  String?
+  assignedToId    String?
+  assignedGuardId String?
+  respondedAt     DateTime?
+  responseNotes   String?
+  resolvedAt      DateTime?
+  resolutionNotes String?
+  closedAt        DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  shift           Shift?            @relation(fields: [shiftId], references: [id])
+  dutyPoint       DutyPoint?        @relation(fields: [dutyPointId], references: [id])
+  guard           Guard?            @relation(fields: [guardId], references: [id])
+  reportedBy      User?             @relation("IncidentReportedBy", fields: [reportedById], references: [id])
+  assignedTo      User?             @relation("IncidentAssignedTo", fields: [assignedToId], references: [id])
+  assignedGuard   Guard?            @relation("IncidentAssignedGuard", fields: [assignedGuardId], references: [id])
+
+  @@index([incidentDate, shiftId])
+  @@index([status])
+  @@map("incidents")
+}
+
+model OccurrenceEntry {
+  id              String   @id @default(cuid())
+  entryNumber     String   @unique
+  entryDate       DateTime
+  shiftId         String?
+  dutyPointId     String?
+  guardId         String?
+  category        String   @default("OBSERVATION")
+  description     String
+  reportedById    String?
+  reportedByName  String?
+  status          String   @default("LOGGED")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  shift           Shift?   @relation(fields: [shiftId], references: [id])
+  dutyPoint       DutyPoint? @relation(fields: [dutyPointId], references: [id])
+  guard           Guard?   @relation(fields: [guardId], references: [id])
+  reportedBy      User?    @relation("OccurrenceReportedBy", fields: [reportedById], references: [id])
+
+  @@index([entryDate])
+  @@map("occurrence_entries")
+}
+
+model ShiftHandover {
+  id               String    @id @default(cuid())
+  handoverDate     DateTime
+  shiftId          String
+  outgoingUserId   String?
+  incomingUserId   String?
+  outgoingNotes    String?
+  incomingNotes    String?
+  pendingItems     String?
+  status           String    @default("DRAFT")
+  submittedAt      DateTime?
+  acknowledgedAt   DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  shift            Shift     @relation(fields: [shiftId], references: [id])
+  outgoingUser     User?     @relation("HandoverOutgoing", fields: [outgoingUserId], references: [id])
+  incomingUser     User?     @relation("HandoverIncoming", fields: [incomingUserId], references: [id])
+
+  @@index([handoverDate, shiftId])
+  @@map("shift_handovers")
+}
+
+model DailyReport {
+  id            String   @id @default(cuid())
+  reportDate    DateTime
+  shiftId       String
+  status        String   @default("DRAFT")
+  snapshot      Json?
+  remarks       String?
+  preparedById  String?
+  approvedById  String?
+  submittedAt   DateTime?
+  approvedAt    DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  shift         Shift    @relation(fields: [shiftId], references: [id])
+  preparedBy    User?    @relation("ReportPreparedBy", fields: [preparedById], references: [id])
+  approvedBy    User?    @relation("ReportApprovedBy", fields: [approvedById], references: [id])
+
+  @@unique([reportDate, shiftId])
+  @@map("daily_reports")
+}
+
+model DisciplinaryRecord {
+  id           String   @id @default(cuid())
+  guardId      String
+  category     String
+  severity     String   @default("MINOR")
+  incidentDate DateTime
+  description  String
+  actionTaken  String?
+  status       String   @default("ACTIVE")
+  issuedById   String?
+  issuedByName String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  guard        Guard    @relation(fields: [guardId], references: [id])
+  issuedBy     User?    @relation("DisciplinaryIssuedBy", fields: [issuedById], references: [id])
+
+  @@index([guardId])
+  @@index([incidentDate])
+  @@map("disciplinary_records")
+}
+
+model TrainingRecord {
+  id             String    @id @default(cuid())
+  guardId        String
+  title          String
+  provider       String?
+  category       String?
+  conductedBy    String?
+  trainingDate   DateTime
+  expiryDate     DateTime?
+  score          Int?
+  result         String    @default("COMPLETED")
+  remarks        String?
+  status         String    @default("ACTIVE")
+  recordedById   String?
+  recordedByName String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  guard          Guard     @relation(fields: [guardId], references: [id])
+  recordedBy     User?     @relation("TrainingRecordedBy", fields: [recordedById], references: [id])
+
+  @@index([guardId])
+  @@index([trainingDate])
+  @@map("training_records")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorName  String?
+  action     String
+  entityType String?
+  entityId   String?
+  summary    String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id])
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
 model Setting {
   id        String   @id @default(cuid())
   key       String   @unique
@@ -193,4 +382,18 @@ enum AttendanceStatus {
   OFF
   LEAVE
   EXCUSED
+}
+
+enum IncidentSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum IncidentStatus {
+  REPORTED
+  INVESTIGATING
+  RESPONDING
+  RESOLVED
+  CLOSED
 }

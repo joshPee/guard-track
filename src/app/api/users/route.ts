@@ -4,6 +4,8 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
+import { sessionCan, sanitizePermissions } from '@/lib/permissions'
+import { logAudit } from '@/lib/audit'
 
 const createUserSchema = z.object({
   name: z.string().min(2, 'Name is required'),
@@ -11,31 +13,35 @@ const createUserSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters'),
   role: z.enum(['SUPERVISOR', 'VIEWER']).default('SUPERVISOR'),
   shiftScope: z.enum(['DAY', 'NIGHT', 'BOTH']).nullish(),
+  permissions: z.array(z.string()).optional(),
 })
 
-async function requireSupervisor() {
-  const session = await getServerSession(authOptions)
-  if (!session || session.user.role !== 'SUPERVISOR') return null
-  return session
+const userSelect = {
+  id: true,
+  name: true,
+  email: true,
+  role: true,
+  permissions: true,
+  shiftScope: true,
+  isActive: true,
+  lastLoginAt: true,
+  createdAt: true,
+} as const
+
+async function requireUserAdmin(session: { user?: any } | null) {
+  if (!session?.user?.id) return false
+  return sessionCan(session.user, 'admin.users.manage')
 }
 
 export async function GET() {
   try {
-    const session = await requireSupervisor()
-    if (!session) {
+    const session = await getServerSession(authOptions)
+    if (!(await requireUserAdmin(session))) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     const users = await prisma.user.findMany({
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        shiftScope: true,
-        isActive: true,
-        createdAt: true,
-      },
+      select: userSelect,
       orderBy: { createdAt: 'asc' },
     })
 
@@ -48,8 +54,8 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const session = await requireSupervisor()
-    if (!session) {
+    const session = await getServerSession(authOptions)
+    if (!(await requireUserAdmin(session))) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
@@ -59,7 +65,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: parsed.error.errors[0]?.message || 'Invalid input' }, { status: 400 })
     }
 
-    const { name, email, password, role, shiftScope } = parsed.data
+    const { name, email, password, role, shiftScope, permissions } = parsed.data
 
     const existing = await prisma.user.findUnique({ where: { email: email.toLowerCase() } })
     if (existing) {
@@ -74,8 +80,18 @@ export async function POST(req: Request) {
         passwordHash,
         role,
         shiftScope: shiftScope || null,
+        permissions: sanitizePermissions(permissions),
       },
-      select: { id: true, name: true, email: true, role: true, shiftScope: true, isActive: true, createdAt: true },
+      select: userSelect,
+    })
+
+    await logAudit({
+      actorId: session?.user?.id,
+      actorName: session?.user?.name || session?.user?.email || null,
+      action: 'USER_CREATED',
+      entityType: 'user',
+      entityId: user.id,
+      summary: `User account created: ${user.name} (${user.email}) — ${user.role}`,
     })
 
     return NextResponse.json(user, { status: 201 })

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useMemo } from 'react'
+import Image from 'next/image'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -37,6 +38,7 @@ import {
   RefreshCw,
   ShieldOff,
   Calendar,
+  CalendarCheck,
   Upload,
   Download,
   ArrowUpDown
@@ -414,8 +416,8 @@ export default function GuardsPage() {
       {/* Breadcrumb Navigation */}
       <Breadcrumb
         items={[
-          { label: 'Operations' },
-          { label: 'Guard Personnel' },
+          { label: 'Main Menu' },
+          { label: 'Personnel Management' },
         ]}
         backHref="/dashboard"
         backLabel="Dashboard"
@@ -423,7 +425,7 @@ export default function GuardsPage() {
 
       <PageHeader
         icon={Users}
-        title="Guard Personnel"
+        title="Personnel Management"
         description="Security personnel registry, badge assignments, and default posts"
         color="blue"
         stats={[
@@ -432,15 +434,24 @@ export default function GuardsPage() {
           { label: 'Inactive', value: <NumberTicker value={guards.filter((g) => g.status === 'INACTIVE').length} /> },
         ]}
         actions={
-          isSupervisor ? (
-            <Button
-              onClick={handleOpenAdd}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm gap-2"
+          <div className="flex items-center gap-2">
+            <Link
+              href="/leave"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold shadow-sm transition-all"
             >
-              <Plus className="h-4 w-4" />
-              Add Guard
-            </Button>
-          ) : undefined
+              <CalendarCheck className="h-3.5 w-3.5" />
+              Leave & Exeats
+            </Link>
+            {isSupervisor && (
+              <Button
+                onClick={handleOpenAdd}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm gap-2"
+              >
+                <Plus className="h-4 w-4" />
+                Add Guard
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -569,12 +580,14 @@ export default function GuardsPage() {
                       href={`/guards/${guard.id}`}
                       className="flex items-center gap-3.5 flex-1 min-w-0"
                     >
-                      <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs shrink-0 group-hover:bg-blue-50 group-hover:text-blue-600 dark:group-hover:bg-blue-950/40 dark:group-hover:text-blue-400 transition-colors flex items-center justify-center">
+                      <div className="relative w-10 h-10 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs shrink-0 group-hover:bg-blue-50 group-hover:text-blue-600 dark:group-hover:bg-blue-950/40 dark:group-hover:text-blue-400 transition-colors flex items-center justify-center">
                         {guard.photoUrl ? (
-                          <img
+                          <Image
                             src={guard.photoUrl}
                             alt={guard.fullName}
-                            className="w-full h-full object-cover object-top"
+                            fill
+                            sizes="40px"
+                            className="object-cover object-top"
                           />
                         ) : (
                           guard.fullName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()

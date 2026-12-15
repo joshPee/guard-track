@@ -2,24 +2,32 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useSession, signOut } from 'next-auth/react'
+import { signOut } from 'next-auth/react'
 import {
   LayoutDashboard,
   Shield,
   Users,
   MapPin,
-  FileText,
+  BarChart3,
   Settings,
   MoreHorizontal,
   LogOut,
   CalendarCheck,
   CalendarDays,
   Calendar as CalendarIcon,
-  Contact,
   ClipboardList,
-
+  Clock,
+  Radar,
+  ShieldAlert,
+  BookOpen,
+  ArrowLeftRight,
+  FileText,
   IdCard,
   Package,
+  Gavel,
+  GraduationCap,
+  ScrollText,
+  UserCog,
   ExternalLink,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -34,26 +42,37 @@ interface NavItem {
 
 const bottomNavItems: NavItem[] = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { name: 'Attendance', href: '/attendance', icon: Shield },
-  { name: 'Guards', href: '/guards', icon: Users },
-  { name: 'Reports', href: '/reports', icon: FileText },
+  { name: 'Live Ops', href: '/live-operations', icon: Radar },
+  { name: 'Roster', href: '/daily-assignments', icon: ClipboardList },
+  { name: 'Reports', href: '/reports', icon: BarChart3 },
 ]
 
 const moreItems: NavItem[] = [
-  { name: 'Duty Points', href: '/duty-points', icon: MapPin },
-  { name: 'Directory', href: '/directory', icon: Contact },
-  { name: 'Assignments', href: '/assignments', icon: ClipboardList },
+  { name: 'Post & Deployment', href: '/duty-points', icon: MapPin },
+  { name: 'Personnel Management', href: '/guards', icon: Users },
+  { name: 'Attendance & Roll Call', href: '/attendance', icon: Shield },
+  { name: 'Incident Management', href: '/incidents', icon: ShieldAlert },
+  { name: 'Occurrence Book', href: '/occurrence-book', icon: BookOpen },
+  { name: 'Shift Handover', href: '/shift-handover', icon: ArrowLeftRight },
+  { name: 'Daily Activity Reports', href: '/daily-activity-reports', icon: FileText },
+  { name: 'Visitor Management', href: '/visitor-management', icon: IdCard },
+  { name: 'Equipment & Asset Register', href: '/equipment-assets', icon: Package },
+  { name: 'Disciplinary Records', href: '/disciplinary-records', icon: Gavel },
+  { name: 'Training & Assessment', href: '/training-assessment', icon: GraduationCap },
+  { name: 'Audit Trail', href: '/audit-trail', icon: ScrollText },
+  { name: 'Users & Roles', href: '/users-roles', icon: UserCog },
+  { name: 'System Settings', href: '/settings', icon: Settings },
+  // Auxiliary pages
+  { name: 'Schedule Planner', href: '/schedule', icon: CalendarIcon },
   { name: 'Leave & Exeats', href: '/leave', icon: CalendarCheck },
-  { name: 'Heatmap', href: '/heatmap', icon: CalendarDays },
-  { name: 'Schedule', href: '/schedule', icon: CalendarIcon },
-  { name: 'Settings', href: '/settings', icon: Settings },
-  { name: 'Visitor Management', href: 'https://pcc-vms.vercel.app', icon: IdCard, external: true },
-  { name: 'Equipment & Inventory', href: 'https://psec-inv.vercel.app', icon: Package, external: true },
+  { name: 'Check-In Kiosk', href: '/check-in', icon: Clock },
+  { name: 'Attendance Heatmap', href: '/heatmap', icon: CalendarDays },
+  { name: 'Guard Directory', href: '/directory', icon: Users },
+  { name: 'Public Roster', href: '/assignments', icon: ClipboardList },
 ]
 
 export function MobileBottomNav() {
   const pathname = usePathname()
-  const { data: session } = useSession()
   const [isMoreOpen, setIsMoreOpen] = useState(false)
 
   const handleNavClick = () => {

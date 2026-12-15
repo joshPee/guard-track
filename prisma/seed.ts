@@ -1,14 +1,25 @@
 import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
+import { randomBytes } from 'crypto'
 
 const prisma = new PrismaClient()
+
+// Seed credentials must come from env vars — never hardcode production passwords.
+// If unset, a random password is generated and printed once for the operator.
+function seedPassword(envKey: string, label: string): string {
+  const fromEnv = process.env[envKey]
+  if (fromEnv) return fromEnv
+  const generated = randomBytes(9).toString('base64url')
+  console.log(`⚠️  ${envKey} not set — generated one-time password for ${label}: ${generated}`)
+  return generated
+}
 
 async function main() {
   console.log('Starting seed...')
 
   // ─── Users ────────────────────────────────────────────────────────────────
 
-  const hashedPassword = await bcrypt.hash('admin123', 10)
+  const hashedPassword = await bcrypt.hash(seedPassword('SEED_ADMIN_PASSWORD', 'supervisor@pcc.gov.gh'), 10)
   const supervisor = await prisma.user.upsert({
     where: { email: 'supervisor@pcc.gov.gh' },
     update: {},
@@ -22,7 +33,7 @@ async function main() {
   })
   console.log('Created supervisor user:', supervisor.email)
 
-  const viewerPassword = await bcrypt.hash('viewer123', 10)
+  const viewerPassword = await bcrypt.hash(seedPassword('SEED_VIEWER_PASSWORD', 'viewer@pcc.gov.gh'), 10)
   const viewer = await prisma.user.upsert({
     where: { email: 'viewer@pcc.gov.gh' },
     update: {},

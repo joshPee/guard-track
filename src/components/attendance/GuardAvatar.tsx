@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import { getInitials } from './types'
 
 interface GuardAvatarProps {
@@ -11,11 +12,10 @@ export function GuardAvatar({ name, photoUrl, size = 'md', className = '' }: Gua
   const sizeCls = size === 'sm' ? 'w-8 h-8 text-xs' : 'w-9 h-9 text-xs'
   return (
     <div
-      className={`flex items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-bold flex-shrink-0 overflow-hidden ${sizeCls} ${className}`}
+      className={`relative flex items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-bold flex-shrink-0 overflow-hidden ${sizeCls} ${className}`}
     >
       {photoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={photoUrl} alt={name} className="w-full h-full object-cover object-top" />
+        <Image src={photoUrl} alt={name} fill sizes="48px" className="object-cover object-top" />
       ) : (
         getInitials(name)
       )}

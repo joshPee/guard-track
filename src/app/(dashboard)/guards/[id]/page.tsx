@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Image from 'next/image'
 import { useParams, useRouter } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -340,8 +341,8 @@ export default function GuardDetailPage() {
     <div className="space-y-4 pb-8 font-ibm-plex-sans">
       <Breadcrumb
         items={[
-          { label: 'Operations' },
-          { label: 'Guard Personnel', href: '/guards' },
+          { label: 'Main Menu' },
+          { label: 'Personnel Management', href: '/guards' },
           { label: guard.fullName },
         ]}
         backHref="/guards"
@@ -384,12 +385,14 @@ export default function GuardDetailPage() {
         <CardContent className="px-4 sm:px-6 pb-5">
           <div className="flex flex-col sm:flex-row sm:items-end gap-4 -mt-10 sm:-mt-12">
             {/* Photo */}
-            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 border-4 border-white dark:border-slate-900 shadow-lg shrink-0 self-center sm:self-auto">
+            <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 border-4 border-white dark:border-slate-900 shadow-lg shrink-0 self-center sm:self-auto">
               {guard.photoUrl ? (
-                <img
+                <Image
                   src={guard.photoUrl}
                   alt={guard.fullName}
-                  className="w-full h-full object-cover object-top"
+                  fill
+                  sizes="112px"
+                  className="object-cover object-top"
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-slate-400">

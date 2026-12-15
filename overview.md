@@ -1,6 +1,6 @@
-# GuardTrack — PCC Security Operations System
+# PCC SecOps — Security Operations Management System
 
-GuardTrack is a web-based security management platform built for the **Pentecost Convention Centre (PCC) Security Operations Unit** in Ghana. It replaces paper rosters and manual attendance logs with a centralized system for managing guards, duty posts, daily deployments, attendance, leave, and reporting.
+PCC SecOps is a web-based security management platform built for the **Pentecost Convention Centre (PCC) Security Operations Unit** in Ghana. It replaces paper rosters and manual attendance logs with a centralized system for managing guards, duty posts, daily deployments, attendance, leave, and reporting.
 
 ## Who it's for
 

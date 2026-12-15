@@ -1,6 +1,7 @@
 'use client'
 
 import { signOut, useSession } from 'next-auth/react'
+import Image from 'next/image'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -23,6 +24,7 @@ import { LogOut, Sun, Moon, Search, User } from 'lucide-react'
 import { useState } from 'react'
 import { useTheme } from '@/components/theme-provider'
 import { LiveClock } from '@/components/dashboard/live-clock'
+import { NotificationBell } from '@/components/NotificationBell'
 
 export function DashboardTopBar() {
   const { data: session } = useSession()
@@ -80,6 +82,9 @@ export function DashboardTopBar() {
             </kbd>
           </Button>
 
+          {/* Notifications */}
+          <NotificationBell />
+
           {/* Live Clock */}
           <div className="hidden lg:block">
             <LiveClock />
@@ -111,9 +116,11 @@ export function DashboardTopBar() {
                 title="Profile"
               >
                 {session?.user?.photoUrl ? (
-                  <img
+                  <Image
                     src={session.user.photoUrl}
                     alt={session.user.name || 'Profile'}
+                    width={28}
+                    height={28}
                     className="w-7 h-7 rounded-full object-cover object-top"
                   />
                 ) : (

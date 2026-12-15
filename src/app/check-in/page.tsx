@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import Image from 'next/image'
 import {
   Clock,
   LogIn,
@@ -624,10 +625,12 @@ export default function CheckInPage() {
                   }`}
                 >
                   {g.photoUrl ? (
-                    <img
+                    <Image
                       src={g.photoUrl}
                       alt={g.fullName}
-                      className={`absolute inset-0 w-full h-full object-cover object-top transition-transform duration-300 ${
+                      fill
+                      sizes="(max-width: 640px) 50vw, 25vw"
+                      className={`object-cover object-top transition-transform duration-300 ${
                         disabled ? 'grayscale-[45%] opacity-60' : 'group-hover:scale-105'
                       }`}
                     />
@@ -724,11 +727,15 @@ export default function CheckInPage() {
             <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-400" />
             <div className="p-6 flex flex-col items-center text-center">
               {selected.photoUrl ? (
-                <img
-                  src={selected.photoUrl}
-                  alt={selected.fullName}
-                  className="w-24 h-24 rounded-full object-cover object-top ring-4 ring-emerald-500/20 border-2 border-white dark:border-slate-800 shadow-md"
-                />
+                <span className="relative block w-24 h-24">
+                  <Image
+                    src={selected.photoUrl}
+                    alt={selected.fullName}
+                    fill
+                    sizes="96px"
+                    className="rounded-full object-cover object-top ring-4 ring-emerald-500/20 border-2 border-white dark:border-slate-800 shadow-md"
+                  />
+                </span>
               ) : (
                 <div className="w-24 h-24 rounded-full bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-700 ring-4 ring-emerald-500/20 flex items-center justify-center text-2xl font-bold text-slate-600 dark:text-slate-300 shadow-md">
                   {getInitials(selected.fullName)}

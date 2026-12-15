@@ -462,7 +462,7 @@ export default function LeaveManagementPage() {
       {/* Breadcrumb Navigation */}
       <Breadcrumb
         items={[
-          { label: 'Operations', href: '/attendance' },
+          { label: 'Main Menu', href: '/guards' },
           { label: 'Leave & Exeats' },
         ]}
       />

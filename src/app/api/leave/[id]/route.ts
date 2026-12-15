@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
+import { sessionCan } from '@/lib/permissions'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 
@@ -31,6 +32,13 @@ export async function PUT(
     const parsed = updateLeaveSchema.safeParse(body)
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.errors[0]?.message || 'Invalid input' }, { status: 400 })
+    }
+
+    // Approving or rejecting leave requires the HR permission
+    if (parsed.data.status === 'APPROVED' || parsed.data.status === 'REJECTED') {
+      if (!(await sessionCan(session.user, 'hr.leave.approve'))) {
+        return NextResponse.json({ error: 'Unauthorized: leave approval permission required' }, { status: 403 })
+      }
     }
 
     // Check if record exists
@@ -85,7 +93,7 @@ export async function DELETE(
 ) {
   try {
     const session = await getServerSession(authOptions)
-    if (!session || session.user.role !== 'SUPERVISOR') {
+    if (!session || !(await sessionCan(session.user, 'hr.leave.approve'))) {
       return NextResponse.json({ error: 'Unauthorized: Supervisor role required' }, { status: 403 })
     }
 

@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
+import { userPermissions } from '@/lib/permissions'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,7 +39,8 @@ export async function GET() {
       return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
 
-    return NextResponse.json(user)
+    const perms = await userPermissions(user.id, user.role)
+    return NextResponse.json({ ...user, permissions: Array.from(perms) })
   } catch (error) {
     console.error('Error fetching profile:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

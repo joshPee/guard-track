@@ -9,8 +9,9 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Breadcrumb } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
 import { useSession } from 'next-auth/react'
+import Link from 'next/link'
 import {
-  Shield, BookOpen, Layers, CalendarX,
+  Shield, BookOpen, Layers, CalendarX, Clock,
 } from 'lucide-react'
 import { toast } from '@/components/ui/toast'
 import { NumberTicker } from '@/components/magicui/number-ticker'
@@ -735,8 +736,8 @@ export default function AttendancePage() {
       {/* Breadcrumb Navigation */}
       <Breadcrumb
         items={[
-          { label: 'Operations' },
-          { label: 'Attendance Register' },
+          { label: 'Main Menu' },
+          { label: 'Attendance & Roll Call' },
         ]}
         backHref="/dashboard"
         backLabel="Dashboard"
@@ -745,7 +746,7 @@ export default function AttendancePage() {
       {/* Page Header */}
       <PageHeader
         icon={Shield}
-        title="Attendance Register"
+        title="Attendance & Roll Call"
         description="Fast logbook digitizer and shift attendance roster"
         color="blue"
         stats={[
@@ -756,6 +757,16 @@ export default function AttendancePage() {
           { label: 'Off / Leave', value: <NumberTicker value={stats.off + stats.leave + stats.excused} /> },
           { label: 'Pending', value: <NumberTicker value={stats.pending} />, highlight: stats.pending > 0 },
         ]}
+        actions={
+          <Link
+            href="/check-in"
+            target="_blank"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold shadow-sm transition-all"
+          >
+            <Clock className="h-3.5 w-3.5" />
+            Check-In Kiosk
+          </Link>
+        }
       />
 
       {/* Date & Shift Bar with View Toggle */}

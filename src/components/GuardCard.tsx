@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import { useState } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -226,10 +227,12 @@ export function GuardCard({
   }
 
   const avatarContent = guard.photoUrl ? (
-    <img
+    <Image
       src={guard.photoUrl}
       alt={guard.fullName}
-      className="w-full h-full object-cover object-top"
+      fill
+      sizes="56px"
+      className="object-cover object-top"
     />
   ) : (
     <span className="font-bold text-sm text-emerald-800 dark:text-emerald-200 tracking-wider">
@@ -258,14 +261,14 @@ export function GuardCard({
               <button
                 type="button"
                 onClick={onOpenDetail}
-                className={`w-14 h-14 rounded-full overflow-hidden bg-emerald-50 dark:bg-slate-800 flex items-center justify-center cursor-pointer transition-transform duration-200 group-hover:scale-105 ${avatarRingClass}`}
+                className={`relative w-14 h-14 rounded-full overflow-hidden bg-emerald-50 dark:bg-slate-800 flex items-center justify-center cursor-pointer transition-transform duration-200 group-hover:scale-105 ${avatarRingClass}`}
                 title="View guard details"
               >
                 {avatarContent}
               </button>
             ) : (
               <div
-                className={`w-14 h-14 rounded-full overflow-hidden bg-emerald-50 dark:bg-slate-800 flex items-center justify-center ${avatarRingClass}`}
+                className={`relative w-14 h-14 rounded-full overflow-hidden bg-emerald-50 dark:bg-slate-800 flex items-center justify-center ${avatarRingClass}`}
               >
                 {avatarContent}
               </div>

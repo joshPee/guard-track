@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Image from 'next/image'
 import { useSession } from 'next-auth/react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -205,12 +206,21 @@ export function ProfilePanel({
         <Card className="lg:col-span-1 border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm hover:shadow-md transition-shadow duration-300">
           <CardContent className="p-6 flex flex-col items-center text-center space-y-4">
             <div className="relative">
-              <div className="w-24 h-24 rounded-full overflow-hidden bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-2xl font-bold shadow-lg border-4 border-white dark:border-slate-900">
-                {photoPreview || profile.photoUrl ? (
+              <div className="relative w-24 h-24 rounded-full overflow-hidden bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-2xl font-bold shadow-lg border-4 border-white dark:border-slate-900">
+                {photoPreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- local data-URL preview
                   <img
-                    src={photoPreview || profile.photoUrl!}
+                    src={photoPreview}
                     alt={profile.name}
                     className="w-full h-full object-cover object-top"
+                  />
+                ) : profile.photoUrl ? (
+                  <Image
+                    src={profile.photoUrl}
+                    alt={profile.name}
+                    fill
+                    sizes="96px"
+                    className="object-cover object-top"
                   />
                 ) : (
                   initials

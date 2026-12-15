@@ -479,8 +479,8 @@ export default function SettingsPage() {
       {/* Breadcrumb Navigation */}
       <Breadcrumb
         items={[
-          { label: 'Management' },
-          { label: 'Settings & Configuration' },
+          { label: 'System' },
+          { label: 'System Settings' },
         ]}
         backHref="/dashboard"
         backLabel="Dashboard"
@@ -488,7 +488,7 @@ export default function SettingsPage() {
 
       <PageHeader
         icon={Settings}
-        title="Settings & Configuration"
+        title="System Settings"
         description="Configure organization details, operational shift hours, and security credentials"
         color="indigo"
         stats={[

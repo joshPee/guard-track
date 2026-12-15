@@ -226,8 +226,29 @@ export async function GET(req: Request) {
   }
 }
 
+// Simple in-memory rate limit for the public kiosk endpoint (per client IP).
+const hitMap = new Map<string, { count: number; resetAt: number }>()
+const RATE_LIMIT = 30
+const RATE_WINDOW_MS = 60_000
+
+function rateLimited(req: Request): boolean {
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
+  const now = Date.now()
+  const entry = hitMap.get(ip)
+  if (!entry || now > entry.resetAt) {
+    hitMap.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS })
+    return false
+  }
+  entry.count += 1
+  return entry.count > RATE_LIMIT
+}
+
 export async function POST(req: Request) {
   try {
+    if (rateLimited(req)) {
+      return NextResponse.json({ error: 'Too many requests — please wait a moment' }, { status: 429 })
+    }
+
     const body = await req.json()
     const { guardId, action, shiftId, queuedAt } = body as {
       guardId?: string

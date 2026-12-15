@@ -1,5 +1,4 @@
 import { withAuth } from 'next-auth/middleware'
-import { NextResponse } from 'next/server'
 
 export default withAuth({
   pages: {
@@ -8,5 +7,7 @@ export default withAuth({
 })
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/attendance/:path*', '/guards/:path*', '/duty-points/:path*', '/reports/:path*', '/settings/:path*', '/daily-assignments/:path*'],
+  // Protect every page route except public portals, the kiosk, auth pages,
+  // Next.js internals and static files (paths containing a dot).
+  matcher: ['/((?!api|_next|.*\\..*|login|check-in|directory|assignments|account).*)'],
 }

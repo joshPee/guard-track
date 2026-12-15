@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useMemo, useCallback } from 'react'
+import Image from 'next/image'
 import { useSession, signIn, signOut } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { Card, CardContent } from '@/components/ui/card'
@@ -2029,12 +2030,14 @@ export default function GuardDirectoryPage() {
                         </td>
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200 dark:border-slate-700 flex items-center justify-center font-bold text-[10px] text-slate-600 dark:text-slate-300">
+                            <div className="relative w-8 h-8 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 border border-slate-200 dark:border-slate-700 flex items-center justify-center font-bold text-[10px] text-slate-600 dark:text-slate-300">
                               {guard.photoUrl ? (
-                                <img
+                                <Image
                                   src={guard.photoUrl}
                                   alt={guard.fullName}
-                                  className="w-full h-full object-cover object-top"
+                                  fill
+                                  sizes="32px"
+                                  className="object-cover object-top"
                                 />
                               ) : (
                                 getInitials(guard.fullName)
@@ -2377,12 +2380,14 @@ export default function GuardDirectoryPage() {
               <>
                 <DialogHeader>
                   <DialogTitle className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-full overflow-hidden bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-700 border-2 border-slate-200 dark:border-slate-700 flex items-center justify-center">
+                    <div className="relative w-12 h-12 rounded-full overflow-hidden bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-700 border-2 border-slate-200 dark:border-slate-700 flex items-center justify-center">
                       {selectedGuardForDetail.photoUrl ? (
-                        <img
+                        <Image
                           src={selectedGuardForDetail.photoUrl}
                           alt={selectedGuardForDetail.fullName}
-                          className="w-full h-full object-cover object-top"
+                          fill
+                          sizes="48px"
+                          className="object-cover object-top"
                         />
                       ) : (
                         <span className="font-bold text-sm text-slate-600 dark:text-slate-300 tracking-wider">

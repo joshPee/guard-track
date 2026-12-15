@@ -76,7 +76,7 @@ export default function LoginPage() {
               Staff & Admin Portal
             </h1>
             <p className="mt-1 text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 font-medium">
-              Pentecost Convention Centre • GuardTrack
+              Pentecost Convention Centre • PCC SecOps
             </p>
           </div>
 
@@ -165,7 +165,7 @@ export default function LoginPage() {
                   </>
                 ) : (
                   <>
-                    <span>Sign In to GuardTrack</span>
+                    <span>Sign In to PCC SecOps</span>
                     <span className="text-base font-semibold">→</span>
                   </>
                 )}
@@ -180,7 +180,7 @@ export default function LoginPage() {
               className="text-xs font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors inline-flex items-center gap-1.5"
             >
               <span>←</span>
-              <span>Back to Guard Attendance Kiosk</span>
+              <span>Back to Attendance Register</span>
             </Link>
           </div>
         </div>

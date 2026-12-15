@@ -6,6 +6,23 @@ interface StatusBadgeProps {
 }
 
 export function StatusBadge({ status, className }: StatusBadgeProps) {
+  // Active/online states render as a presence dot instead of a pill
+  const statusLower = (status || '').toLowerCase()
+  if (statusLower === 'active' || statusLower === 'online') {
+    return (
+      <span
+        title={statusLower === 'online' ? 'Online' : 'Active'}
+        aria-label={statusLower === 'online' ? 'Online' : 'Active'}
+        className={cn('inline-flex items-center', className)}
+      >
+        <span className="relative flex h-2.5 w-2.5">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+        </span>
+      </span>
+    )
+  }
+
   const getStatusStyles = (status: string) => {
     if (!status) return 'bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
 

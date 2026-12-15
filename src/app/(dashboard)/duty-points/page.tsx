@@ -292,8 +292,8 @@ export default function DutyPointsPage() {
       {/* Breadcrumb Navigation */}
       <Breadcrumb
         items={[
-          { label: 'Operations' },
-          { label: 'Duty Points Roster' },
+          { label: 'Main Menu' },
+          { label: 'Post & Deployment' },
         ]}
         backHref="/dashboard"
         backLabel="Dashboard"
@@ -301,7 +301,7 @@ export default function DutyPointsPage() {
 
       <PageHeader
         icon={MapPin}
-        title="Duty Points Roster"
+        title="Post & Deployment"
         description="Official list of campus security posts, patrol beats, and assigned zones"
         color="teal"
         stats={[
@@ -500,20 +500,19 @@ export default function DutyPointsPage() {
 
                       {/* Status */}
                       <td className="py-3.5 px-4 text-center">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium border ${
-                            dp.isActive
-                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                              : 'bg-slate-100 text-slate-500 border-slate-200'
-                          }`}
-                        >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              dp.isActive ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
-                            }`}
-                          />
-                          {dp.isActive ? 'Active' : 'Inactive'}
-                        </span>
+                        {dp.isActive ? (
+                          <span title="Active" aria-label="Active" className="inline-flex">
+                            <span className="relative flex h-2.5 w-2.5">
+                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+                              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium border bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700">
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                            Inactive
+                          </span>
+                        )}
                       </td>
 
                       {/* Assigned Guards Count vs Required */}

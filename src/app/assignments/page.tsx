@@ -680,7 +680,7 @@ export default function AssignmentsPortalPage() {
       })
     })
 
-    message += `\n_Generated via PCC GuardTrack_`
+    message += `\n_Generated via PCC SecOps_`
 
     // Encode and open WhatsApp
     const encodedMessage = encodeURIComponent(message)
@@ -1612,7 +1612,7 @@ export default function AssignmentsPortalPage() {
             </div>
           </div>
           <p className="text-center text-[10px] text-slate-500 mt-8">
-            PCC GuardTrack System · Pentecost Convention Centre, Gomoa Fetteh · Official Security Document
+            PCC SecOps · Pentecost Convention Centre, Gomoa Fetteh · Official Security Document
           </p>
         </div>
 

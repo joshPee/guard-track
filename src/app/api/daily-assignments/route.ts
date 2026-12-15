@@ -16,10 +16,14 @@ const batchSchema = z.object({
   batch: z.array(assignmentSchema),
 })
 
-// Writes are allowed for SUPERVISOR sessions OR callers presenting the
-// shared portal token (used by the public /directory supervisor portal).
-function isWriteAuthorized(req: Request, session: { user?: { role?: string } } | null): boolean {
-  if (session?.user?.role === 'SUPERVISOR') return true
+// Writes are allowed for users with the attendance-management permission
+// (SUPERVISOR implicitly holds it) OR callers presenting the shared portal
+// token (used by the public /directory supervisor portal).
+async function isWriteAuthorized(req: Request, session: { user?: { id?: string; role?: string } } | null): Promise<boolean> {
+  if (session?.user?.id && session.user.role) {
+    const { sessionCan } = await import('@/lib/permissions')
+    if (await sessionCan(session.user, 'ops.attendance.manage')) return true
+  }
   const expected = process.env.PORTAL_WRITE_TOKEN
   const provided = req.headers.get('x-portal-token')
   if (!expected || !provided) return false
@@ -132,7 +136,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const session = await getSession()
-    if (!isWriteAuthorized(req, session)) {
+    if (!(await isWriteAuthorized(req, session))) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
@@ -280,7 +284,7 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const session = await getSession()
-    if (!isWriteAuthorized(req, session)) {
+    if (!(await isWriteAuthorized(req, session))) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 

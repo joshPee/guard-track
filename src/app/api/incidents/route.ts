@@ -2,82 +2,80 @@ import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { logAudit } from '@/lib/audit'
+import { sessionCan } from '@/lib/permissions'
 import { z } from 'zod'
-import { randomUUID } from 'crypto'
 
 const incidentSchema = z.object({
-  date: z.string().min(1),
-  shiftId: z.string().min(1),
-  dutyPointName: z.string().max(120).optional().nullable(),
-  guardName: z.string().max(120).optional().nullable(),
+  title: z.string().max(200).optional(),
+  summary: z.string().min(1).max(2000),
+  description: z.string().max(5000).optional().nullable(),
+  category: z.string().max(60).optional().nullable(),
   severity: z.enum(['INFO', 'WARNING', 'CRITICAL']).default('INFO'),
-  summary: z.string().min(1).max(1000),
+  date: z.string().optional(),
+  incidentDate: z.string().optional(),
+  shiftId: z.string().optional().nullable(),
+  dutyPointId: z.string().optional().nullable(),
+  dutyPointName: z.string().max(120).optional().nullable(),
+  guardId: z.string().optional().nullable(),
+  guardName: z.string().max(120).optional().nullable(),
 })
 
-let tableEnsured = false
-async function ensureIncidentsTable() {
-  if (tableEnsured) return
-  await prisma.$executeRawUnsafe(`
-    CREATE TABLE IF NOT EXISTS shift_incidents (
-      id TEXT PRIMARY KEY,
-      shift_date TEXT NOT NULL,
-      shift_id TEXT NOT NULL,
-      duty_point_name TEXT,
-      guard_name TEXT,
-      severity TEXT NOT NULL DEFAULT 'INFO',
-      summary TEXT NOT NULL,
-      reported_by TEXT,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `)
-  tableEnsured = true
+const includeRelations = {
+  shift: { select: { id: true, name: true, startTime: true, endTime: true } },
+  dutyPoint: { select: { id: true, name: true } },
+  guard: { select: { id: true, fullName: true, badgeId: true } },
+  reportedBy: { select: { id: true, name: true } },
+  assignedTo: { select: { id: true, name: true } },
+  assignedGuard: { select: { id: true, fullName: true, badgeId: true } },
+} as const
+
+function serialize(i: any) {
+  return {
+    ...i,
+    // Legacy-compatible fields consumed by the public /directory portal
+    date: i.incidentDate ? new Date(i.incidentDate).toISOString().split('T')[0] : null,
+    reportedBy: i.reportedByName || i.reportedBy?.name || null,
+    createdAt: i.createdAt instanceof Date ? i.createdAt.toISOString() : i.createdAt,
+    updatedAt: i.updatedAt instanceof Date ? i.updatedAt.toISOString() : i.updatedAt,
+  }
 }
 
 export async function GET(req: Request) {
   try {
-    await ensureIncidentsTable()
     const { searchParams } = new URL(req.url)
     const date = searchParams.get('date')
     const shiftId = searchParams.get('shiftId')
+    const status = searchParams.get('status')
+    const severity = searchParams.get('severity')
+    const search = searchParams.get('search')?.trim()
 
-    if (!date || !shiftId) {
-      return NextResponse.json([])
-    }
+    const dayStart = date ? new Date(`${date}T00:00:00`) : null
+    const dayEnd = date ? new Date(`${date}T23:59:59.999`) : null
 
-    const rows = await prisma.$queryRawUnsafe<
-      Array<{
-        id: string
-        shift_date: string
-        shift_id: string
-        duty_point_name: string | null
-        guard_name: string | null
-        severity: string
-        summary: string
-        reported_by: string | null
-        created_at: Date
-      }>
-    >(
-      `SELECT id, shift_date, shift_id, duty_point_name, guard_name, severity, summary, reported_by, created_at
-       FROM shift_incidents
-       WHERE shift_date = $1 AND shift_id = $2
-       ORDER BY created_at DESC`,
-      date,
-      shiftId
-    )
+    const incidents = await prisma.incident.findMany({
+      where: {
+        ...(dayStart && dayEnd ? { incidentDate: { gte: dayStart, lte: dayEnd } } : {}),
+        ...(shiftId ? { shiftId } : {}),
+        ...(status && status !== 'ALL' ? { status: status as any } : {}),
+        ...(severity && severity !== 'ALL' ? { severity: severity as any } : {}),
+        ...(search
+          ? {
+              OR: [
+                { title: { contains: search, mode: 'insensitive' } },
+                { summary: { contains: search, mode: 'insensitive' } },
+                { guardName: { contains: search, mode: 'insensitive' } },
+                { dutyPointName: { contains: search, mode: 'insensitive' } },
+              ],
+            }
+          : {}),
+      },
+      include: includeRelations,
+      orderBy: [{ incidentDate: 'desc' }, { createdAt: 'desc' }],
+      take: 500,
+    })
 
-    return NextResponse.json(
-      rows.map((r) => ({
-        id: r.id,
-        date: r.shift_date,
-        shiftId: r.shift_id,
-        dutyPointName: r.duty_point_name,
-        guardName: r.guard_name,
-        severity: r.severity,
-        summary: r.summary,
-        reportedBy: r.reported_by,
-        createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
-      }))
-    )
+    return NextResponse.json(incidents.map(serialize))
   } catch (error) {
     console.error('incidents GET error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
@@ -87,43 +85,62 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const session = await getServerSession(authOptions)
-    if (!session || session.user.role !== 'SUPERVISOR') {
+    if (!session || !(await sessionCan(session.user, 'ops.incidents.write'))) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    await ensureIncidentsTable()
     const body = await req.json()
     const data = incidentSchema.parse(body)
-    const id = randomUUID()
-    const reportedBy = session.user.name || session.user.email || 'Supervisor'
 
-    await prisma.$executeRawUnsafe(
-      `INSERT INTO shift_incidents (id, shift_date, shift_id, duty_point_name, guard_name, severity, summary, reported_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      id,
-      data.date,
-      data.shiftId,
-      data.dutyPointName?.trim() || null,
-      data.guardName?.trim() || null,
-      data.severity,
-      data.summary.trim(),
-      reportedBy
-    )
+    const incidentDate = new Date(data.incidentDate || data.date || new Date().toISOString().split('T')[0])
+    const reportedByName = session.user.name || session.user.email || 'Supervisor'
 
-    return NextResponse.json(
-      {
-        id,
-        date: data.date,
-        shiftId: data.shiftId,
-        dutyPointName: data.dutyPointName?.trim() || null,
-        guardName: data.guardName?.trim() || null,
-        severity: data.severity,
+    // Resolve optional relations
+    let dutyPointName = data.dutyPointName?.trim() || null
+    if (data.dutyPointId) {
+      const dp = await prisma.dutyPoint.findUnique({ where: { id: data.dutyPointId }, select: { name: true } })
+      if (dp) dutyPointName = dp.name
+    }
+    let guardName = data.guardName?.trim() || null
+    if (data.guardId) {
+      const g = await prisma.guard.findUnique({ where: { id: data.guardId }, select: { fullName: true } })
+      if (g) guardName = g.fullName
+    }
+    const shiftOk = data.shiftId
+      ? !!(await prisma.shift.findUnique({ where: { id: data.shiftId }, select: { id: true } }))
+      : false
+
+    const incident = await prisma.incident.create({
+      data: {
+        title: data.title?.trim() || data.summary.trim().slice(0, 80),
         summary: data.summary.trim(),
-        reportedBy,
-        createdAt: new Date().toISOString(),
+        description: data.description?.trim() || null,
+        category: data.category?.trim() || null,
+        severity: data.severity,
+        status: 'REPORTED',
+        incidentDate,
+        shiftId: shiftOk ? data.shiftId : null,
+        dutyPointId: data.dutyPointId || null,
+        dutyPointName,
+        guardId: data.guardId || null,
+        guardName,
+        reportedById: session.user.id,
+        reportedByName,
       },
-      { status: 201 }
-    )
+      include: includeRelations,
+    })
+
+    await logAudit({
+      actorId: session.user.id,
+      actorName: reportedByName,
+      action: 'INCIDENT_CREATED',
+      entityType: 'incident',
+      entityId: incident.id,
+      summary: `Incident logged: ${incident.title} (${incident.severity})`,
+      metadata: { severity: incident.severity, shiftId: incident.shiftId, dutyPointName },
+    })
+
+    return NextResponse.json(serialize(incident), { status: 201 })
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'Invalid incident payload' }, { status: 400 })
@@ -136,18 +153,25 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const session = await getServerSession(authOptions)
-    if (!session || session.user.role !== 'SUPERVISOR') {
+    if (!session || !(await sessionCan(session.user, 'ops.incidents.write'))) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    await ensureIncidentsTable()
     const { searchParams } = new URL(req.url)
     const id = searchParams.get('id')
     if (!id) {
       return NextResponse.json({ error: 'Incident ID required' }, { status: 400 })
     }
 
-    await prisma.$executeRawUnsafe(`DELETE FROM shift_incidents WHERE id = $1`, id)
+    const deleted = await prisma.incident.delete({ where: { id } })
+    await logAudit({
+      actorId: session.user.id,
+      actorName: session.user.name || session.user.email || null,
+      action: 'INCIDENT_DELETED',
+      entityType: 'incident',
+      entityId: id,
+      summary: `Incident deleted: ${deleted.title}`,
+    })
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('incidents DELETE error:', error)

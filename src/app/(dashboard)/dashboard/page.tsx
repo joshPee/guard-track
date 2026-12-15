@@ -11,7 +11,6 @@ import { PortalOverviewStrip } from '@/components/PortalOverviewStrip'
 import dynamic from 'next/dynamic'
 import { NeedsAttentionCard } from '@/components/dashboard/needs-attention-card'
 import { ShiftNotesWidget } from '@/components/dashboard/shift-notes-widget'
-import { IncidentAlertBanner } from '@/components/dashboard/incident-alert-banner'
 import { GuardPerformanceHighlights } from '@/components/dashboard/guard-performance-highlights'
 import { DailyBriefing } from '@/components/dashboard/daily-briefing'
 import { WeatherWidget } from '@/components/dashboard/weather-widget'
@@ -35,7 +34,6 @@ import {
   ArrowRight,
   Sun,
   Moon,
-  AlertTriangle,
   Building,
   CalendarCheck,
   Plus,
@@ -62,7 +60,7 @@ async function getDashboardStats() {
       return d
     })
 
-    const [totalGuards, allDutyPoints, records, yesterdayRecords, recentRecords, alertSettings, onLeaveRows, pendingLeaveRows, sparklineData, dailyAssignments] = await Promise.all([
+    const [totalGuards, allDutyPoints, records, yesterdayRecords, recentRecords, onLeaveRows, pendingLeaveRows, sparklineData, dailyAssignments] = await Promise.all([
       prisma.guard.count({
         where: { status: 'ACTIVE' },
       }),
@@ -98,9 +96,6 @@ async function getDashboardStats() {
           createdAt: 'desc',
         },
         take: 6,
-      }),
-      prisma.setting.findUnique({
-        where: { key: 'alert_settings' },
       }),
       // Approved leave overlapping today + pending approvals count
       prisma.$queryRawUnsafe<any[]>(`
@@ -226,44 +221,6 @@ async function getDashboardStats() {
       }
     })
 
-    // Parse alert settings and generate alerts
-    let alerts: Array<{ type: 'warning' | 'error' | 'info'; message: string }> = []
-    const settings = alertSettings ? JSON.parse(alertSettings.value) : null
-
-    if (settings?.enableAlerts) {
-      const attendanceRate = totalGuards > 0 ? ((present + late) / totalGuards) * 100 : 0
-      const absentRate = totalGuards > 0 ? (absent / totalGuards) * 100 : 0
-      const lateRate = totalGuards > 0 ? (late / totalGuards) * 100 : 0
-
-      if (absentRate > settings.highAbsenteeismThreshold) {
-        alerts.push({
-          type: 'error',
-          message: `High absenteeism rate: ${absentRate.toFixed(0)}% exceeds threshold of ${settings.highAbsenteeismThreshold}%`,
-        })
-      }
-
-      if (lateRate > settings.highLateThreshold) {
-        alerts.push({
-          type: 'warning',
-          message: `High late arrival rate: ${lateRate.toFixed(0)}% exceeds threshold of ${settings.highLateThreshold}%`,
-        })
-      }
-
-      if (attendanceRate < settings.lowAttendanceThreshold) {
-        alerts.push({
-          type: 'warning',
-          message: `Low attendance rate: ${attendanceRate.toFixed(0)}% below threshold of ${settings.lowAttendanceThreshold}%`,
-        })
-      }
-
-      if (coveredDutyPoints < allDutyPoints.length * 0.8) {
-        alerts.push({
-          type: 'info',
-          message: `${allDutyPoints.length - coveredDutyPoints} duty points not covered today`,
-        })
-      }
-    }
-
     return {
       present,
       late,
@@ -274,7 +231,6 @@ async function getDashboardStats() {
       coveredDutyPoints,
       mappedDutyPoints,
       recentRecords,
-      alerts,
       onLeaveToday: onLeaveRows ?? [],
       pendingLeaveCount: pendingLeaveRows?.[0]?.count ?? 0,
       hourlyCheckIns,
@@ -298,7 +254,6 @@ async function getDashboardStats() {
       coveredDutyPoints: 0,
       mappedDutyPoints: [],
       recentRecords: [],
-      alerts: [],
       onLeaveToday: [],
       pendingLeaveCount: 0,
       hourlyCheckIns: new Array(24).fill(0),
@@ -336,8 +291,6 @@ export default async function DashboardPage() {
   const attendanceRate = stats.total > 0
     ? Math.round(((stats.present + stats.late) / stats.total) * 100)
     : 0
-
-  const hasAlerts = stats.alerts && stats.alerts.length > 0
 
   // Delta vs yesterday — lowerIsBetter inverts sentiment for late/absent/pending
   const deltaFor = (todayValue: number, yesterdayValue: number, lowerIsBetter = false) => {
@@ -402,44 +355,6 @@ export default async function DashboardPage() {
 
       {/* Needs Attention Widget */}
       <NeedsAttentionCard />
-
-      {/* Incident Alerts */}
-      <IncidentAlertBanner />
-
-      {/* Alerts Banner */}
-      {hasAlerts && (
-        <div className="space-y-2 font-ibm-plex-sans">
-          {stats.alerts.map((alert, idx) => (
-            <div
-              key={idx}
-              className={`flex items-center gap-3 p-4 rounded-xl border-2 shadow-lg ${
-                alert.type === 'error'
-                  ? 'bg-rose-600 text-white border-rose-700 dark:bg-rose-900 dark:border-rose-800'
-                  : alert.type === 'warning'
-                  ? 'bg-amber-500 text-white border-amber-600 dark:bg-amber-700 dark:border-amber-800'
-                  : 'bg-blue-600 text-white border-blue-700 dark:bg-blue-900 dark:border-blue-800'
-              }`}
-            >
-              {alert.type === 'error' ? (
-                <AlertTriangle className="h-6 w-6 shrink-0" />
-              ) : alert.type === 'warning' ? (
-                <AlertTriangle className="h-6 w-6 shrink-0" />
-              ) : (
-                <AlertTriangle className="h-6 w-6 shrink-0" />
-              )}
-              <p className="text-sm font-bold flex-1">{alert.message}</p>
-              {isSupervisor && (
-                <Link
-                  href="/settings"
-                  className="text-xs font-semibold bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-lg transition-colors ml-auto"
-                >
-                  Configure alerts
-                </Link>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
 
       {/* Operational Shift Status Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 rounded-2xl border border-slate-200/50 dark:border-slate-700/50 bg-white/70 dark:bg-slate-900/70 backdrop-blur-md shadow-lg gap-4 font-ibm-plex-sans">
