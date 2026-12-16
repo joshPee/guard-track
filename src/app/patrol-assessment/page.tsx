@@ -90,6 +90,7 @@ interface PendingSubmission {
 }
 
 const QUEUE_KEY = 'patrol-assessments-queue'
+const DRAFT_PREFIX = 'patrol-draft-'
 
 function todayStr() {
   return new Date().toISOString().split('T')[0]
@@ -374,13 +375,11 @@ export default function PatrolAssessmentPage() {
     })
   }, [posts, rosterFilter, guardQuery])
 
-  const selectPost = (post: PatrolPost) => {
-    setSelected(post)
-    setScores({})
-    setComments('')
-    setSubmitted(false)
-    setDupAck(false)
-  }
+  const draftKeyFor = (post: PatrolPost) =>
+    `${DRAFT_PREFIX}${post.guard.id}:${post.dutyPoint.id}:${date}:${shiftId}`
+
+  const ratedCount = ASSESSMENT_CRITERIA.filter((c) => typeof scores[c.key] === 'number').length
+  const allRated = ratedCount === ASSESSMENT_CRITERIA.length
 
   const previewScore = useMemo(() => {
     const officer = computeAssessmentScore(scores)
@@ -388,8 +387,45 @@ export default function PatrolAssessmentPage() {
     return { officer, attendance: att, total: computeDailyTotal(officer, selected?.attendance?.status ?? null) }
   }, [scores, selected])
 
-  const ratedCount = ASSESSMENT_CRITERIA.filter((c) => typeof scores[c.key] === 'number').length
-  const allRated = ratedCount === ASSESSMENT_CRITERIA.length
+  const selectPost = (post: PatrolPost) => {
+    setSelected(post)
+    setScores({})
+    setComments('')
+    setSubmitted(false)
+    setDupAck(false)
+
+    // Restore any saved draft for this post/date/shift (24h expiry).
+    try {
+      const raw = localStorage.getItem(draftKeyFor(post))
+      if (raw) {
+        const d = JSON.parse(raw)
+        if (d && typeof d.ts === 'number' && Date.now() - d.ts < 24 * 3600 * 1000 && d.scores) {
+          setScores(d.scores)
+          setComments(d.comments || '')
+          toast.info('Draft restored', 'Welcome back')
+        }
+      }
+    } catch {}
+  }
+
+  // Autosave the in-progress assessment so an interruption doesn't lose work.
+  useEffect(() => {
+    if (!selected || submitted) return
+    if (ratedCount === 0 && !comments.trim()) return
+    try {
+      localStorage.setItem(
+        draftKeyFor(selected),
+        JSON.stringify({ scores, comments, ts: Date.now() })
+      )
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scores, comments, selected, submitted, ratedCount, date, shiftId])
+
+  const clearDraft = (post: PatrolPost) => {
+    try {
+      localStorage.removeItem(draftKeyFor(post))
+    } catch {}
+  }
 
   const submit = async () => {
     if (!selected) return
@@ -430,6 +466,7 @@ export default function PatrolAssessmentPage() {
       }
       if (res.ok) {
         buzz([50, 40, 50])
+        clearDraft(selected)
         setSubmitted(true)
         toast.success(`Assessment submitted — ${data.totalScore ?? previewScore.total}/100`, 'Well done')
         setPosts((prev) =>
@@ -452,6 +489,7 @@ export default function PatrolAssessmentPage() {
         guardName: selected.guard.fullName,
       })
       buzz(200)
+      clearDraft(selected)
       toast.success('No connection — assessment queued and will sync automatically', 'Saved offline')
       setSelected(null)
       setPosts((prev) =>
@@ -621,22 +659,32 @@ export default function PatrolAssessmentPage() {
 
         {/* Shift + date selectors — sticky while scrolling the roster */}
         <div className="sticky top-14 z-30 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-3 mb-4 shadow-md">
-          <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
-            {allowedShifts.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => setShiftId(s.id)}
-                className={cn(
-                  'px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap border transition-all active:scale-95',
-                  shiftId === s.id
-                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                    : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                )}
-              >
-                {s.name}
-              </button>
-            ))}
-          </div>
+          {allowedShifts.length <= 1 ? (
+            <div className="px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white border border-emerald-600 shadow-sm inline-flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5" />
+              {allowedShifts[0]?.name || 'Shift'}
+              {(scope === 'DAY' || scope === 'NIGHT') && (
+                <span className="text-[9px] font-semibold opacity-80">· your shift</span>
+              )}
+            </div>
+          ) : (
+            <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+              {allowedShifts.map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => setShiftId(s.id)}
+                  className={cn(
+                    'px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap border transition-all active:scale-95',
+                    shiftId === s.id
+                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                      : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                  )}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="mt-2.5 flex items-center gap-2">
             <CalendarDays className="h-4 w-4 text-slate-400 shrink-0" />
             <Input
@@ -912,7 +960,26 @@ export default function PatrolAssessmentPage() {
                     </div>
                   </div>
 
-                  {/* Criteria */}
+                  {/* Quick-fill + criteria */}
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Rate each criterion</p>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => { setScores(Object.fromEntries(ASSESSMENT_CRITERIA.map((c) => [c.key, 5]))); buzz(10) }}
+                        className="px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/50 active:scale-95"
+                      >
+                        All Excellent
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setScores(Object.fromEntries(ASSESSMENT_CRITERIA.map((c) => [c.key, 3]))); buzz(10) }}
+                        className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 active:scale-95"
+                      >
+                        All Satisfactory
+                      </button>
+                    </div>
+                  </div>
                   <div className="space-y-2.5">
                     {ASSESSMENT_CRITERIA.map((c, idx) => {
                       const rating = scores[c.key]

@@ -3,6 +3,58 @@ import CredentialsProvider from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
 import { prisma } from './prisma'
 
+// ---------------------------------------------------------------------------
+// Login brute-force throttle (in-memory, per server instance).
+// After MAX_ATTEMPTS failed logins within WINDOW_MS the account key is locked
+// for LOCK_MS. Covers both the admin /login and patrol /patrol-login flows.
+// ---------------------------------------------------------------------------
+const loginAttempts = new Map<string, { count: number; firstFail: number; lockedUntil: number }>()
+const LOGIN_MAX_ATTEMPTS = 5
+const LOGIN_WINDOW_MS = 15 * 60 * 1000
+const LOGIN_LOCK_MS = 15 * 60 * 1000
+
+function throttleKey(email: string) {
+  return email.trim().toLowerCase()
+}
+
+function isLoginThrottled(email: string): boolean {
+  const rec = loginAttempts.get(throttleKey(email))
+  if (!rec) return false
+  const now = Date.now()
+  if (rec.lockedUntil > now) return true
+  if (now - rec.firstFail > LOGIN_WINDOW_MS) {
+    loginAttempts.delete(throttleKey(email))
+    return false
+  }
+  return false
+}
+
+function recordLoginFailure(email: string) {
+  const key = throttleKey(email)
+  const now = Date.now()
+  const rec = loginAttempts.get(key)
+  if (!rec || now - rec.firstFail > LOGIN_WINDOW_MS) {
+    loginAttempts.set(key, { count: 1, firstFail: now, lockedUntil: 0 })
+    return
+  }
+  rec.count += 1
+  if (rec.count >= LOGIN_MAX_ATTEMPTS) {
+    rec.lockedUntil = now + LOGIN_LOCK_MS
+  }
+}
+
+function clearLoginFailures(email: string) {
+  loginAttempts.delete(throttleKey(email))
+}
+
+// Prevent unbounded growth on long-lived instances.
+setInterval(() => {
+  const now = Date.now()
+  loginAttempts.forEach((v, k) => {
+    if (v.lockedUntil < now && now - v.firstFail > LOGIN_WINDOW_MS) loginAttempts.delete(k)
+  })
+}, 10 * 60 * 1000).unref?.()
+
 export const authOptions: NextAuthOptions = {
   providers: [
     CredentialsProvider({
@@ -16,11 +68,16 @@ export const authOptions: NextAuthOptions = {
           return null
         }
 
+        if (isLoginThrottled(credentials.email)) {
+          return null
+        }
+
         const user = await prisma.user.findUnique({
           where: { email: credentials.email },
         })
 
         if (!user || !user.isActive) {
+          recordLoginFailure(credentials.email)
           return null
         }
 
@@ -30,8 +87,11 @@ export const authOptions: NextAuthOptions = {
         )
 
         if (!isPasswordValid) {
+          recordLoginFailure(credentials.email)
           return null
         }
+
+        clearLoginFailures(credentials.email)
 
         // Track last successful login (fire-and-forget)
         prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }).catch(() => {})

@@ -135,6 +135,15 @@ export default function PerformancePage() {
   // Recognition tab
   const [awardGuardId, setAwardGuardId] = useState<Record<string, string>>({})
   const [awardSaving, setAwardSaving] = useState<string | null>(null)
+  const [pendingReview, setPendingReview] = useState(0)
+
+  // Alert: assessments submitted but not yet reviewed (admin portal badge).
+  useEffect(() => {
+    fetch('/api/performance/assessments?status=SUBMITTED', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list) => setPendingReview(Array.isArray(list) ? list.length : 0))
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     fetch('/api/users/me')
@@ -317,6 +326,11 @@ export default function PerformancePage() {
             )}
           >
             <t.icon className="h-4 w-4" /> {t.label}
+            {t.id === 'assessments' && pendingReview > 0 && (
+              <span className="ml-1 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-bold">
+                {pendingReview}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -336,6 +350,7 @@ export default function PerformancePage() {
           statusFilter={statusFilter}
           setStatusFilter={setStatusFilter}
           canReview={canReview}
+          pendingReview={pendingReview}
           onReview={(a, status) => { setReviewTarget(a); setReviewStatus(status); setReviewNotes(a.reviewNotes || '') }}
         />
       ) : (
@@ -583,19 +598,27 @@ function LeaderboardTab({ guards, minAssessments }: { guards: GuardPerf[]; minAs
 // ─── Assessments Tab ────────────────────────────────────────────────────────
 
 function AssessmentsTab({
-  assessments, loading, statusFilter, setStatusFilter, canReview, onReview,
+  assessments, loading, statusFilter, setStatusFilter, canReview, pendingReview, onReview,
 }: {
   assessments: Assessment[]
   loading: boolean
   statusFilter: string
   setStatusFilter: (v: string) => void
   canReview: boolean
+  pendingReview: number
   onReview: (a: Assessment, status: 'FLAGGED' | 'REVIEWED' | 'REJECTED') => void
 }) {
   return (
     <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80">
       <CardHeader className="pb-2 flex flex-row items-center justify-between">
-        <CardTitle className="text-sm font-bold">Submitted Assessments</CardTitle>
+        <CardTitle className="text-sm font-bold flex items-center gap-2">
+          Submitted Assessments
+          {pendingReview > 0 && (
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 font-bold">
+              {pendingReview} awaiting review
+            </span>
+          )}
+        </CardTitle>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="h-8 w-36 text-xs"><SelectValue /></SelectTrigger>
           <SelectContent>
