@@ -90,12 +90,12 @@ export function DashboardTopBar() {
             <LiveClock />
           </div>
 
-          {/* Theme Toggle Button */}
+          {/* Theme Toggle Button — desktop only; on mobile it lives in the profile menu */}
           <Button
             variant="ghost"
             size="icon"
             onClick={toggleTheme}
-            className="text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 transition-all duration-200"
+            className="hidden md:inline-flex text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 transition-all duration-200"
             title={resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             aria-label="Toggle theme"
           >
@@ -151,6 +151,14 @@ export function DashboardTopBar() {
                   <User className="mr-2 h-4 w-4" />
                   My Profile
                 </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={toggleTheme} className="cursor-pointer">
+                {resolvedTheme === 'dark' ? (
+                  <Sun className="mr-2 h-4 w-4 text-amber-400" />
+                ) : (
+                  <Moon className="mr-2 h-4 w-4" />
+                )}
+                {resolvedTheme === 'dark' ? 'Light mode' : 'Dark mode'}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => setShowSignOutDialog(true)} className="text-red-600 dark:text-red-400 cursor-pointer">
