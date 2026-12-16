@@ -26,14 +26,20 @@ import {
   Lock,
   LogOut,
   Search,
-  Sun,
-  Moon,
   Printer,
   CloudOff,
   Wifi,
 } from 'lucide-react'
+import Link from 'next/link'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
-import { useTheme } from '@/components/theme-provider'
 import {
   ASSESSMENT_CRITERIA,
   RATING_LABELS,
@@ -139,7 +145,6 @@ function scoreColor(score: number) {
 export default function PatrolAssessmentPage() {
   const { data: session, status: sessionStatus } = useSession()
   const router = useRouter()
-  const { resolvedTheme, toggleTheme } = useTheme()
   const [shifts, setShifts] = useState<Shift[]>([])
   const [shiftId, setShiftId] = useState('')
   const [date, setDate] = useState(todayStr())
@@ -536,20 +541,50 @@ export default function PatrolAssessmentPage() {
             >
               <Printer className="h-4 w-4" />
             </button>
-            <button
-              onClick={toggleTheme}
-              className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-              title="Toggle theme"
-            >
-              {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-            <button
-              onClick={() => signOut({ callbackUrl: '/patrol-login' })}
-              className="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-              title={`Signed in as ${session?.user?.name || session?.user?.email} — tap to sign out`}
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
+            {/* Profile menu */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  className="ml-1 h-9 w-9 rounded-full overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0"
+                  title={session?.user?.name || session?.user?.email || 'Account'}
+                >
+                  {session?.user?.photoUrl ? (
+                    <img src={session.user.photoUrl} alt="" className="w-full h-full object-cover object-top" />
+                  ) : (
+                    <span className="text-xs font-bold text-slate-500 dark:text-slate-300">
+                      {(session?.user?.name || session?.user?.email || 'U').charAt(0).toUpperCase()}
+                    </span>
+                  )}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+                <DropdownMenuLabel className="font-normal">
+                  <div className="flex flex-col space-y-1">
+                    <p className="text-sm font-medium leading-none text-slate-900 dark:text-white truncate">
+                      {session?.user?.name || 'Officer'}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                      {session?.user?.email}
+                    </p>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link href="/account" className="cursor-pointer">
+                    <User className="mr-2 h-4 w-4" />
+                    My Profile
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-red-600 dark:text-red-400 cursor-pointer"
+                  onClick={() => signOut({ callbackUrl: '/patrol-login' })}
+                >
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </header>
