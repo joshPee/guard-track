@@ -3,8 +3,7 @@
 import { useState } from 'react'
 import { signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
-import { Lock, Eye, EyeOff, Loader2, ShieldCheck, ArrowLeft } from 'lucide-react'
+import { Lock, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react'
 import { toast } from '@/components/ui/toast'
 
 export default function PatrolLoginPage() {
@@ -46,14 +45,6 @@ export default function PatrolLoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#f5f7fb] dark:bg-slate-950 px-4 py-8">
       <div className="w-full max-w-[400px]">
-        {/* Back link */}
-        <Link
-          href="/directory"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 mb-4"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to public pages
-        </Link>
-
         <div className="bg-white dark:bg-slate-900 rounded-[24px] shadow-[0_20px_50px_rgba(15,23,42,0.08)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)] border border-slate-100 dark:border-slate-800 overflow-hidden animate-scale-in">
           {/* Tricolor banner */}
           <div className="w-full h-1.5 flex">
