@@ -48,30 +48,20 @@ export async function GET(req: Request) {
     const dayEnd = new Date(date)
     dayEnd.setHours(23, 59, 59, 999)
 
-    const [allAssignments, attendance, assessments] = await Promise.all([
-      prisma.dailyDutyAssignment.findMany({
-        where: { date: day, shiftId },
-        include: {
-          guard: {
-            select: {
-              id: true, fullName: true, badgeId: true, photoUrl: true,
-              designation: true, status: true, shiftType: true, excludeFromDuty: true,
-            },
+    const allAssignments = await prisma.dailyDutyAssignment.findMany({
+      where: { date: day, shiftId },
+      include: {
+        guard: {
+          select: {
+            id: true, fullName: true, badgeId: true, photoUrl: true,
+            designation: true, status: true, shiftType: true, excludeFromDuty: true,
           },
-          dutyPoint: { select: { id: true, name: true, zone: { select: { name: true } } } },
-          shift: { select: { id: true, name: true, startTime: true, endTime: true } },
         },
-        orderBy: { dutyPoint: { name: 'asc' } },
-      }),
-      prisma.attendanceRecord.findMany({
-        where: { shiftDate: { gte: dayStart, lte: dayEnd }, shiftId },
-        select: { guardId: true, status: true, signInTime: true },
-      }),
-      prisma.guardAssessment.findMany({
-        where: { assessmentDate: { gte: dayStart, lte: dayEnd }, shiftId },
-        select: { guardId: true, dutyPointId: true },
-      }),
-    ])
+        dutyPoint: { select: { id: true, name: true, zone: { select: { name: true } } } },
+        shift: { select: { id: true, name: true, startTime: true, endTime: true } },
+      },
+      orderBy: { dutyPoint: { name: 'asc' } },
+    })
 
     // Same roster rule as /directory: only guards supervisors could actually
     // assign to this shift appear on the patrol portal.
@@ -82,19 +72,60 @@ export async function GET(req: Request) {
         shiftTypeEligibleForShift(a.guard.shiftType, shift.name)
     )
 
+    const guardIds = Array.from(new Set(assignments.map((a) => a.guard.id)))
+    const [attendance, assessments, recentAssessments] = await Promise.all([
+      prisma.attendanceRecord.findMany({
+        where: { shiftDate: { gte: dayStart, lte: dayEnd }, shiftId },
+        select: { guardId: true, status: true, signInTime: true },
+      }),
+      prisma.guardAssessment.findMany({
+        where: { assessmentDate: { gte: dayStart, lte: dayEnd }, shiftId },
+        select: { guardId: true, dutyPointId: true, totalScore: true, assessedByName: true },
+      }),
+      // Last 3 verified scores per guard — shown on the post card so officers
+      // rate with context instead of blind.
+      guardIds.length
+        ? prisma.guardAssessment.findMany({
+            where: { guardId: { in: guardIds }, status: { not: 'REJECTED' } },
+            orderBy: { assessmentDate: 'desc' },
+            take: 600,
+            select: { guardId: true, totalScore: true, assessmentDate: true },
+          })
+        : Promise.resolve([]),
+    ])
+
+    const recentByGuard = new Map<string, { score: number; date: string }[]>()
+    for (const a of recentAssessments) {
+      const list = recentByGuard.get(a.guardId) || []
+      if (list.length < 3) {
+        list.push({ score: a.totalScore, date: a.assessmentDate.toISOString().slice(0, 10) })
+        recentByGuard.set(a.guardId, list)
+      }
+    }
+
     const attendanceByGuard = new Map(attendance.map((a) => [a.guardId, a]))
     const assessedKeys = new Set(assessments.map((a) => `${a.guardId}:${a.dutyPointId}`))
+    const scoresByKey = new Map<string, { score: number; by: string }[]>()
+    for (const s of assessments) {
+      const key = `${s.guardId}:${s.dutyPointId}`
+      const list = scoresByKey.get(key) || []
+      list.push({ score: s.totalScore, by: s.assessedByName })
+      scoresByKey.set(key, list)
+    }
 
     const posts = assignments.map((a) => {
       const att = attendanceByGuard.get(a.guard.id)
+      const key = `${a.guard.id}:${a.dutyPoint.id}`
       return {
         assignmentId: a.id,
         guard: a.guard,
         dutyPoint: a.dutyPoint,
         shift: a.shift,
         attendance: att ? { status: att.status, signInTime: att.signInTime } : null,
-        assessmentCount: assessments.filter((s) => s.guardId === a.guard.id && s.dutyPointId === a.dutyPointId).length,
-        assessed: assessedKeys.has(`${a.guard.id}:${a.dutyPointId}`),
+        assessmentCount: assessments.filter((s) => s.guardId === a.guard.id && s.dutyPointId === a.dutyPoint.id).length,
+        assessed: assessedKeys.has(key),
+        todayScores: scoresByKey.get(key) || [],
+        recentScores: recentByGuard.get(a.guard.id) || [],
       }
     })
 

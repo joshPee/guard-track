@@ -1,9 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
-import { PortalNavbar } from '@/components/PortalNavbar'
+import { signOut } from 'next-auth/react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -26,8 +26,14 @@ import {
   Lock,
   LogOut,
   Search,
+  Sun,
+  Moon,
+  Printer,
+  CloudOff,
+  Wifi,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useTheme } from '@/components/theme-provider'
 import {
   ASSESSMENT_CRITERIA,
   RATING_LABELS,
@@ -37,7 +43,6 @@ import {
   computeDailyTotal,
 } from '@/lib/performance'
 import { format } from 'date-fns'
-import { signOut } from 'next-auth/react'
 
 interface Shift {
   id: string
@@ -61,10 +66,33 @@ interface PatrolPost {
   attendance: { status: string; signInTime: string | null } | null
   assessmentCount: number
   assessed: boolean
+  todayScores: { score: number; by: string }[]
+  recentScores: { score: number; date: string }[]
 }
+
+interface PendingSubmission {
+  id: string
+  date: string
+  shiftId: string
+  dutyPointId: string
+  guardId: string
+  guardName: string
+  assessedByName: string
+  scores: Record<string, number>
+  comments: string | null
+  queuedAt: number
+}
+
+const QUEUE_KEY = 'patrol-assessments-queue'
 
 function todayStr() {
   return new Date().toISOString().split('T')[0]
+}
+
+function buzz(pattern: number | number[] = 15) {
+  try {
+    navigator.vibrate?.(pattern)
+  } catch {}
 }
 
 // Pick the shift whose window contains "now"; falls back to first shift.
@@ -101,9 +129,17 @@ function attendanceBadge(status: string | null | undefined) {
   )
 }
 
+function scoreColor(score: number) {
+  if (score >= 85) return 'text-emerald-600 dark:text-emerald-400'
+  if (score >= 70) return 'text-blue-600 dark:text-blue-400'
+  if (score >= 55) return 'text-amber-600 dark:text-amber-400'
+  return 'text-rose-600 dark:text-rose-400'
+}
+
 export default function PatrolAssessmentPage() {
   const { data: session, status: sessionStatus } = useSession()
   const router = useRouter()
+  const { resolvedTheme, toggleTheme } = useTheme()
   const [shifts, setShifts] = useState<Shift[]>([])
   const [shiftId, setShiftId] = useState('')
   const [date, setDate] = useState(todayStr())
@@ -118,6 +154,17 @@ export default function PatrolAssessmentPage() {
   const [officerName, setOfficerName] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  const [dupAck, setDupAck] = useState(false)
+
+  // Offline queue
+  const [queue, setQueue] = useState<PendingSubmission[]>([])
+  const [online, setOnline] = useState(true)
+  const [syncing, setSyncing] = useState(false)
+  const flushing = useRef(false)
+
+  // Pull-to-refresh
+  const [pull, setPull] = useState(0)
+  const pullStartY = useRef<number | null>(null)
 
   const authenticated = sessionStatus === 'authenticated'
 
@@ -133,6 +180,125 @@ export default function PatrolAssessmentPage() {
   useEffect(() => {
     if (session?.user?.name) setOfficerName(session.user.name)
   }, [session?.user?.name])
+
+  // ── Offline queue helpers ────────────────────────────────────────────────
+  const readQueue = useCallback((): PendingSubmission[] => {
+    try {
+      const raw = localStorage.getItem(QUEUE_KEY)
+      const parsed = raw ? JSON.parse(raw) : []
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  }, [])
+
+  const writeQueue = useCallback(
+    (q: PendingSubmission[]) => {
+      try {
+        localStorage.setItem(QUEUE_KEY, JSON.stringify(q))
+      } catch {}
+      setQueue(q)
+    },
+    []
+  )
+
+  const enqueue = useCallback(
+    (item: Omit<PendingSubmission, 'id' | 'queuedAt'>) => {
+      const q = readQueue()
+      q.push({ ...item, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, queuedAt: Date.now() })
+      writeQueue(q)
+    },
+    [readQueue, writeQueue]
+  )
+
+  const postAssessment = useCallback(
+    async (payload: {
+      date: string; shiftId: string; dutyPointId: string; guardId: string
+      assessedByName: string; scores: Record<string, number>; comments: string | null
+    }) => {
+      const res = await fetch('/api/patrol/assessments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const data = await res.json().catch(() => ({}))
+      return { res, data }
+    },
+    []
+  )
+
+  const flushQueue = useCallback(async () => {
+    if (flushing.current || !navigator.onLine) return
+    const pending = readQueue()
+    if (pending.length === 0) return
+    flushing.current = true
+    setSyncing(true)
+    const remaining: PendingSubmission[] = []
+    let sent = 0
+    for (const item of pending) {
+      try {
+        const { res, data } = await postAssessment({
+          date: item.date,
+          shiftId: item.shiftId,
+          dutyPointId: item.dutyPointId,
+          guardId: item.guardId,
+          assessedByName: item.assessedByName,
+          scores: item.scores,
+          comments: item.comments,
+        })
+        if (res.ok) {
+          sent++
+          continue
+        }
+        if (res.status === 401) {
+          remaining.push(item, ...pending.slice(pending.indexOf(item) + 1))
+          break
+        }
+        if (res.status >= 500) {
+          remaining.push(item)
+          continue
+        }
+        // 4xx — permanent failure, drop it but tell the officer
+        toast.error(`Queued assessment for ${item.guardName} rejected: ${data.error || 'invalid'}`, 'Sync issue')
+      } catch {
+        remaining.push(item, ...pending.slice(pending.indexOf(item) + 1))
+        break
+      }
+    }
+    writeQueue(remaining)
+    flushing.current = false
+    setSyncing(false)
+    if (sent > 0) {
+      buzz([40, 40, 40])
+      toast.success(`${sent} queued assessment${sent > 1 ? 's' : ''} synced`, 'Sync complete')
+      loadRosterRef.current?.()
+    }
+  }, [readQueue, writeQueue, postAssessment])
+
+  // Load queue + online listeners
+  useEffect(() => {
+    setQueue(readQueue())
+    setOnline(navigator.onLine)
+    const onOnline = () => {
+      setOnline(true)
+      flushQueue()
+    }
+    const onOffline = () => setOnline(false)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
+    return () => {
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+    }
+  }, [readQueue, flushQueue])
+
+  // Auto-flush shortly after mount (covers app reopen with pending items)
+  useEffect(() => {
+    if (authenticated && queue.length > 0) {
+      const t = setTimeout(flushQueue, 1500)
+      return () => clearTimeout(t)
+    }
+  }, [authenticated, queue.length, flushQueue])
 
   // Officers scoped to a shift (User.shiftScope) only see their own shift —
   // same rule supervisors have in /directory.
@@ -183,6 +349,9 @@ export default function PatrolAssessmentPage() {
     }
   }, [shiftId, date, router])
 
+  const loadRosterRef = useRef(loadRoster)
+  loadRosterRef.current = loadRoster
+
   useEffect(() => {
     if (authenticated) loadRoster()
   }, [authenticated, loadRoster])
@@ -205,6 +374,7 @@ export default function PatrolAssessmentPage() {
     setScores({})
     setComments('')
     setSubmitted(false)
+    setDupAck(false)
   }
 
   const previewScore = useMemo(() => {
@@ -227,31 +397,58 @@ export default function PatrolAssessmentPage() {
       return
     }
 
-    setSubmitting(true)
-    try {
-      const res = await fetch('/api/patrol/assessments', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          date,
-          shiftId,
-          dutyPointId: selected.dutyPoint.id,
-          guardId: selected.guard.id,
-          assessedByName: officerName.trim(),
-          scores,
-          comments: comments.trim() || null,
-        }),
-      })
+    // Second assessment for the same post/day requires an explicit confirm —
+    // assessments are immutable once submitted.
+    if (selected.assessmentCount > 0 && !dupAck) {
+      setDupAck(true)
+      buzz([30, 60, 30])
+      return
+    }
 
-      const data = await res.json().catch(() => ({}))
+    setSubmitting(true)
+    const payload = {
+      date,
+      shiftId,
+      dutyPointId: selected.dutyPoint.id,
+      guardId: selected.guard.id,
+      assessedByName: officerName.trim(),
+      scores,
+      comments: comments.trim() || null,
+    }
+
+    try {
+      const { res, data } = await postAssessment(payload)
+
       if (res.status === 401) {
         router.replace('/patrol-login')
         return
       }
-      if (!res.ok) throw new Error(data.error || 'Submission failed')
+      if (res.ok) {
+        buzz([50, 40, 50])
+        setSubmitted(true)
+        toast.success(`Assessment submitted — ${data.totalScore ?? previewScore.total}/100`, 'Well done')
+        setPosts((prev) =>
+          prev.map((p) =>
+            p.assignmentId === selected.assignmentId
+              ? { ...p, assessed: true, assessmentCount: p.assessmentCount + 1 }
+              : p
+          )
+        )
+        return
+      }
 
-      setSubmitted(true)
-      toast.success(`Assessment submitted — ${data.totalScore ?? previewScore.total}/100`, 'Well done')
+      // Server rejected it — queue only retryable failures (5xx / network),
+      // 4xx means the payload itself is invalid.
+      if (res.status >= 500) throw new Error('server')
+      toast.error(data.error || 'Submission failed')
+    } catch {
+      enqueue({
+        ...payload,
+        guardName: selected.guard.fullName,
+      })
+      buzz(200)
+      toast.success('No connection — assessment queued and will sync automatically', 'Saved offline')
+      setSelected(null)
       setPosts((prev) =>
         prev.map((p) =>
           p.assignmentId === selected.assignmentId
@@ -259,11 +456,27 @@ export default function PatrolAssessmentPage() {
             : p
         )
       )
-    } catch (e: any) {
-      toast.error(e.message || 'Failed to submit assessment')
     } finally {
       setSubmitting(false)
     }
+  }
+
+  // ── Pull-to-refresh ──────────────────────────────────────────────────────
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (window.scrollY > 0 || selected) return
+    pullStartY.current = e.touches[0].clientY
+  }
+  const onTouchMove = (e: React.TouchEvent) => {
+    if (pullStartY.current === null || window.scrollY > 0) return
+    const dy = e.touches[0].clientY - pullStartY.current
+    if (dy > 0) setPull(Math.min(dy, 110))
+  }
+  const onTouchEnd = () => {
+    if (pull > 70 && !loading) {
+      loadRoster()
+    }
+    pullStartY.current = null
+    setPull(0)
   }
 
   // ── Session gate ──────────────────────────────────────────────────────────
@@ -287,34 +500,92 @@ export default function PatrolAssessmentPage() {
     )
   }
 
-  return (
-    <div className="min-h-screen bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans">
-      <PortalNavbar subtitle="Patrol Performance Assessment" />
+  const shiftName = shifts.find((s) => s.id === shiftId)?.name || ''
 
-      <main className="flex-1 w-full max-w-lg mx-auto px-4 py-4 pb-28">
-        {/* Header */}
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <ClipboardCheck className="h-6 w-6 text-emerald-600" />
-              Patrol Assessment
-            </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Tap a post to assess the guard on duty.
-            </p>
+  return (
+    <div className="min-h-screen bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans print:bg-white">
+      {/* Compact patrol header */}
+      <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 print:hidden">
+        <div className="flex items-center gap-2.5 h-14 px-4 max-w-lg mx-auto">
+          <img src="/pcc.png" alt="PCC" className="w-8 h-8 object-contain shrink-0" />
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-slate-900 dark:text-white leading-tight">Patrol Assessment</p>
+            <p className="text-[10px] text-slate-400 leading-tight">PCC SecOps</p>
           </div>
-          <button
-            onClick={() => signOut({ callbackUrl: '/patrol-login' })}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-slate-200 dark:border-slate-700 shrink-0"
-            title={`Signed in as ${session?.user?.name || session?.user?.email}`}
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span className="hidden min-[400px]:inline">{session?.user?.name?.split(' ')[0] || 'Sign out'}</span>
-          </button>
+          <div className="ml-auto flex items-center gap-1">
+            {queue.length > 0 && (
+              <button
+                onClick={flushQueue}
+                disabled={syncing}
+                className={cn(
+                  'flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors',
+                  online
+                    ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/50'
+                    : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                )}
+                title={online ? 'Tap to sync queued assessments' : 'Offline — will sync when connected'}
+              >
+                {online ? <Wifi className="h-3.5 w-3.5" /> : <CloudOff className="h-3.5 w-3.5" />}
+                {queue.length}
+              </button>
+            )}
+            <button
+              onClick={() => window.print()}
+              className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              title="Print assessment sheet"
+            >
+              <Printer className="h-4 w-4" />
+            </button>
+            <button
+              onClick={toggleTheme}
+              className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              title="Toggle theme"
+            >
+              {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+            <button
+              onClick={() => signOut({ callbackUrl: '/patrol-login' })}
+              className="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+              title={`Signed in as ${session?.user?.name || session?.user?.email} — tap to sign out`}
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Pull-to-refresh indicator */}
+      {pull > 10 && !selected && (
+        <div
+          className="flex justify-center transition-all print:hidden"
+          style={{ height: Math.min(pull * 0.6, 60), marginTop: -Math.min(pull * 0.6, 60) }}
+        >
+          <div className={cn('flex items-center gap-1.5 text-xs font-semibold', pull > 70 ? 'text-emerald-600' : 'text-slate-400')}>
+            <RefreshCw className={cn('h-4 w-4', pull > 70 && 'animate-spin')} />
+            {pull > 70 ? 'Release to refresh' : 'Pull to refresh'}
+          </div>
+        </div>
+      )}
+
+      <main
+        className="flex-1 w-full max-w-lg mx-auto px-4 py-4 pb-28 print:hidden"
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+      >
+        {/* Header */}
+        <div className="mb-3">
+          <h1 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <ClipboardCheck className="h-5 w-5 text-emerald-600" />
+            Patrol Roster
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {session?.user?.name ? `${session.user.name.split(' ')[0]} · ` : ''}tap a post to assess.
+          </p>
         </div>
 
-        {/* Shift + date selectors */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 mb-4 shadow-sm">
+        {/* Shift + date selectors — sticky while scrolling the roster */}
+        <div className="sticky top-14 z-30 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-3 mb-4 shadow-md">
           <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
             {allowedShifts.map((s) => (
               <button
@@ -460,6 +731,26 @@ export default function PatrolAssessmentPage() {
                         {post.dutyPoint.zone?.name && <span className="text-slate-400"> · {post.dutyPoint.zone.name}</span>}
                       </span>
                     </p>
+                    {/* Recent scores — rating context */}
+                    {post.recentScores.length > 0 && (
+                      <p className="text-[10px] text-slate-400 mt-1 flex items-center gap-1">
+                        <Star className="h-2.5 w-2.5 text-amber-400" />
+                        recent:
+                        {post.recentScores.map((r, i) => (
+                          <span key={i} className={cn('font-bold', scoreColor(r.score))}>
+                            {r.score}
+                            {i < post.recentScores.length - 1 ? ',' : ''}
+                          </span>
+                        ))}
+                        <span className="text-slate-300 dark:text-slate-600">·</span>
+                        <span>{format(new Date(`${post.recentScores[0].date}T00:00:00`), 'MMM d')}</span>
+                      </p>
+                    )}
+                    {post.assessed && post.todayScores.length > 0 && (
+                      <p className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-0.5 font-semibold">
+                        today: {post.todayScores.map((s) => s.score).join(', ')}/100
+                      </p>
+                    )}
                   </div>
                   <div className="flex flex-col items-end gap-1.5 shrink-0">
                     {attendanceBadge(post.attendance?.status)}
@@ -487,7 +778,7 @@ export default function PatrolAssessmentPage() {
 
       {/* ── Full-screen assessment sheet ─────────────────────────────────── */}
       {selected && (
-        <div className="fixed inset-0 z-50 bg-slate-50 dark:bg-slate-950 flex flex-col">
+        <div className="fixed inset-0 z-50 bg-slate-50 dark:bg-slate-950 flex flex-col print:hidden">
           {/* Sticky header */}
           <div className="shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 py-3">
             <div className="flex items-center gap-3 max-w-lg mx-auto">
@@ -527,12 +818,31 @@ export default function PatrolAssessmentPage() {
                   <p className="text-xs font-mono text-slate-500">{selected.guard.badgeId}</p>
                   {selected.guard.designation && <p className="text-[11px] text-slate-400">{selected.guard.designation}</p>}
                   <p className="text-[11px] text-slate-400 mt-0.5">{format(new Date(date), 'EEE, MMM d, yyyy')}</p>
+                  {selected.recentScores.length > 0 && (
+                    <p className="text-[10px] text-slate-400 mt-1">
+                      Last scores:{' '}
+                      {selected.recentScores.map((r, i) => (
+                        <span key={i} className={cn('font-bold', scoreColor(r.score))}>
+                          {r.score}
+                          {i < selected.recentScores.length - 1 ? ' · ' : ''}
+                        </span>
+                      ))}
+                    </p>
+                  )}
                 </div>
               </div>
 
               {selected.assessmentCount > 0 && (
-                <p className="text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xl px-3 py-2">
-                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {selected.assessmentCount} assessment(s) already logged for this post on this date
+                <p className={cn(
+                  'text-[11px] flex items-center gap-1.5 rounded-xl px-3 py-2 border',
+                  dupAck
+                    ? 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/50'
+                    : 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/50'
+                )}>
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                  {dupAck
+                    ? 'Confirm below to submit a second assessment — the first one cannot be edited.'
+                    : `${selected.assessmentCount} assessment(s) already logged for this post on this date — submitting again requires confirmation.`}
                 </p>
               )}
 
@@ -591,7 +901,7 @@ export default function PatrolAssessmentPage() {
                               <button
                                 key={r}
                                 type="button"
-                                onClick={() => setScores((prev) => ({ ...prev, [c.key]: r }))}
+                                onClick={() => { setScores((prev) => ({ ...prev, [c.key]: r })); buzz(8) }}
                                 className={cn(
                                   'h-11 rounded-xl text-sm font-black border-2 transition-all active:scale-95',
                                   rating === r
@@ -673,25 +983,82 @@ export default function PatrolAssessmentPage() {
                 <Button
                   onClick={submit}
                   disabled={submitting || !allRated}
-                  className="h-12 px-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-2 rounded-xl shrink-0"
+                  className={cn(
+                    'h-12 px-6 text-white font-bold gap-2 rounded-xl shrink-0',
+                    dupAck ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'
+                  )}
                 >
                   {submitting ? (
                     <RefreshCw className="h-4 w-4 animate-spin" />
                   ) : (
                     <Send className="h-4 w-4" />
                   )}
-                  {submitting ? 'Sending…' : 'Submit'}
+                  {submitting ? 'Sending…' : dupAck ? 'Confirm Submit' : 'Submit'}
                 </Button>
               </div>
-              {!allRated && (
+              {!allRated ? (
                 <p className="text-[10px] text-slate-400 text-center mt-1.5 flex items-center justify-center gap-1">
                   <Star className="h-3 w-3" /> Rate all {ASSESSMENT_CRITERIA.length} criteria to submit
                 </p>
-              )}
+              ) : dupAck ? (
+                <p className="text-[10px] text-rose-500 text-center mt-1.5 font-semibold">
+                  Tap &quot;Confirm Submit&quot; to log a second assessment for this post
+                </p>
+              ) : null}
             </div>
           )}
         </div>
       )}
+
+      {/* ── Print-only assessment sheet ──────────────────────────────────── */}
+      <div className="hidden print:block text-black">
+        <div className="p-6 max-w-3xl mx-auto">
+          <div className="flex items-center justify-between border-b-2 border-slate-800 pb-3 mb-4">
+            <div>
+              <h1 className="text-lg font-bold">PCC SecOps — Patrol Assessment Sheet</h1>
+              <p className="text-xs text-slate-600 mt-0.5">
+                {format(new Date(`${date}T00:00:00`), 'EEEE, MMMM d, yyyy')} · {shiftName || 'All shifts'}
+              </p>
+            </div>
+            <img src="/pcc.png" alt="PCC" className="h-10 object-contain" />
+          </div>
+          <table className="w-full text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-slate-400 text-left">
+                <th className="py-1.5 pr-2 font-bold">#</th>
+                <th className="py-1.5 pr-2 font-bold">Guard</th>
+                <th className="py-1.5 pr-2 font-bold">Badge</th>
+                <th className="py-1.5 pr-2 font-bold">Duty Point</th>
+                <th className="py-1.5 pr-2 font-bold">Attendance</th>
+                <th className="py-1.5 pr-2 font-bold">Assessments</th>
+                <th className="py-1.5 font-bold">Scores (today)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {posts.map((p, i) => (
+                <tr key={p.assignmentId} className="border-b border-slate-200">
+                  <td className="py-1.5 pr-2">{i + 1}</td>
+                  <td className="py-1.5 pr-2 font-semibold">{p.guard.fullName}</td>
+                  <td className="py-1.5 pr-2 font-mono">{p.guard.badgeId}</td>
+                  <td className="py-1.5 pr-2">{p.dutyPoint.name}</td>
+                  <td className="py-1.5 pr-2">{p.attendance?.status || '—'}</td>
+                  <td className="py-1.5 pr-2">{p.assessmentCount || '—'}</td>
+                  <td className="py-1.5">
+                    {p.todayScores.length > 0
+                      ? p.todayScores.map((s) => `${s.score} (${s.by})`).join(', ')
+                      : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="mt-6 flex justify-between text-[10px] text-slate-500">
+            <p>Generated by {session?.user?.name || session?.user?.email} · {format(new Date(), 'MMM d, yyyy h:mm a')}</p>
+            <p>Assessing officer signature: ____________________</p>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
+
