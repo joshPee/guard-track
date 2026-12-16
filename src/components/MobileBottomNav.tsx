@@ -14,8 +14,10 @@ import {
   LogOut,
   CalendarCheck,
   CalendarDays,
+  Medal,
   Calendar as CalendarIcon,
   ClipboardList,
+  ClipboardCheck,
   Clock,
   Radar,
   ShieldAlert,
@@ -29,6 +31,7 @@ import {
   ScrollText,
   UserCog,
   ExternalLink,
+  X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useState } from 'react'
@@ -67,6 +70,8 @@ const moreItems: NavItem[] = [
   { name: 'Leave & Exeats', href: '/leave', icon: CalendarCheck },
   { name: 'Check-In Kiosk', href: '/check-in', icon: Clock },
   { name: 'Attendance Heatmap', href: '/heatmap', icon: CalendarDays },
+  { name: 'Patrol Assessments', href: '/patrol-assessment', icon: ClipboardCheck },
+  { name: 'Guard Performance', href: '/performance', icon: Medal },
   { name: 'Guard Directory', href: '/directory', icon: Users },
   { name: 'Public Roster', href: '/assignments', icon: ClipboardList },
 ]
@@ -159,8 +164,19 @@ export function MobileBottomNav() {
             className="fixed inset-0 bg-black/50 z-40 lg:hidden"
             onClick={() => setIsMoreOpen(false)}
           />
-          <div className="fixed bottom-16 left-0 right-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 z-50 lg:hidden rounded-t-2xl p-4">
-            <div className="space-y-1">
+          <div className="fixed bottom-16 left-0 right-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 z-50 lg:hidden rounded-t-2xl shadow-[0_-8px_30px_rgba(0,0,0,0.15)] dark:shadow-[0_-8px_30px_rgba(0,0,0,0.5)] flex flex-col max-h-[70dvh]">
+            <div className="flex items-center justify-between px-4 pt-3 pb-1 shrink-0">
+              <div className="mx-auto absolute left-1/2 -translate-x-1/2 top-1.5 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">All Pages</span>
+              <button
+                onClick={() => setIsMoreOpen(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 -mr-1"
+                aria-label="Close menu"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="overflow-y-auto overscroll-contain px-4 pb-4 pt-1 space-y-1">
               {moreItems.map((item) => {
                 const isActive = !item.external && pathname === item.href
                 const itemClass = cn(

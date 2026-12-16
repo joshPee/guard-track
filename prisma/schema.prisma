@@ -32,6 +32,9 @@ model User {
   disciplinaryIssued DisciplinaryRecord[] @relation("DisciplinaryIssuedBy")
   trainingRecorded   TrainingRecord[]  @relation("TrainingRecordedBy")
   auditEntries       AuditLog[]        @relation("AuditActor")
+  assessmentsMade    GuardAssessment[] @relation("AssessmentAssessedBy")
+  assessmentsReviewed GuardAssessment[] @relation("AssessmentReviewedBy")
+  awardsApproved     MonthlyAward[]   @relation("AwardApprovedBy")
 
   @@map("users")
 }
@@ -59,6 +62,8 @@ model Guard {
   occurrences        OccurrenceEntry[]
   disciplinaryRecords DisciplinaryRecord[]
   trainingRecords    TrainingRecord[]
+  assessments        GuardAssessment[]
+  awards             MonthlyAward[]
 
   @@map("guards")
 }
@@ -87,6 +92,7 @@ model DutyPoint {
   dailyAssignments   DailyDutyAssignment[]
   incidents          Incident[]
   occurrences        OccurrenceEntry[]
+  assessments        GuardAssessment[]
 
   @@map("duty_points")
 }
@@ -105,6 +111,7 @@ model Shift {
   occurrences        OccurrenceEntry[]
   handovers          ShiftHandover[]
   dailyReports       DailyReport[]
+  assessments        GuardAssessment[]
 
   @@map("shifts")
 }
@@ -329,6 +336,51 @@ model AuditLog {
   @@index([createdAt])
   @@index([entityType, entityId])
   @@map("audit_logs")
+}
+
+model GuardAssessment {
+  id              String    @id @default(cuid())
+  guardId         String
+  dutyPointId     String
+  shiftId         String
+  assessmentDate  DateTime
+  assessedById    String?
+  assessedByName  String
+  scores          Json
+  totalScore      Int
+  comments        String?
+  photoUrls       Json?
+  status          String    @default("SUBMITTED")
+  reviewNotes     String?
+  reviewedById    String?
+  reviewedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  guard           Guard     @relation(fields: [guardId], references: [id])
+  dutyPoint       DutyPoint @relation(fields: [dutyPointId], references: [id])
+  shift           Shift     @relation(fields: [shiftId], references: [id])
+  assessedBy      User?     @relation("AssessmentAssessedBy", fields: [assessedById], references: [id])
+  reviewedBy      User?     @relation("AssessmentReviewedBy", fields: [reviewedById], references: [id])
+
+  @@index([assessmentDate, shiftId])
+  @@index([guardId, assessmentDate])
+  @@map("guard_assessments")
+}
+
+model MonthlyAward {
+  id           String   @id @default(cuid())
+  month        String // 'YYYY-MM'
+  category     String // OFFICER_OF_MONTH | BEST_DAY_SHIFT | BEST_NIGHT_SHIFT | MOST_PUNCTUAL | MOST_IMPROVED | OUTSTANDING_SERVICE
+  guardId      String
+  score        Float?
+  notes        String?
+  approvedById String?
+  createdAt    DateTime @default(now())
+  guard        Guard    @relation(fields: [guardId], references: [id])
+  approvedBy   User?    @relation("AwardApprovedBy", fields: [approvedById], references: [id])
+
+  @@unique([month, category])
+  @@map("monthly_awards")
 }
 
 model Setting {

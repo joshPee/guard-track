@@ -1,0 +1,364 @@
+This is where your existing system gives you a significant advantage. Since guard attendance and duty-point deployment are already captured, you don't need to build another attendance or deployment mechanism.
+
+You need to connect those existing records to a new performance assessment engine.
+
+I recommend developing this as a dedicated module called:
+
+# GUARD PERFORMANCE & RECOGNITION SYSTEM
+A data-driven system for daily performance monitoring, monthly evaluation and staff recognition.
+
+Below is the roadmap I would follow to implement it without disrupting your existing application.
+
+# PHASE 1: SYSTEM AUDIT & DATA INTEGRATION
+
+Objective: Connect the existing modules to the new performance assessment system.
+
+First, instruct your AI coding agent to inspect the following existing modules:
+
+1. Personnel Management.
+2. Attendance & Roll Call.
+3. Post & Deployment.
+4. Duty Roster.
+5. Users & Roles.
+
+Identify how these modules store and retrieve information.
+
+Required integration:
+
+| Existing module | Information to retrieve |
+|---|---|
+| Personnel Management | Guard ID, name, profile and employment status |
+| Attendance | Attendance records, punctuality and absenteeism |
+| Post & Deployment | Assigned duty point and shift |
+| Duty Roster | Scheduled working days and off-days |
+| Users & Roles | Response Officer and supervisor permissions |
+
+Important implementation decision:
+
+The performance assessment module should automatically retrieve the guard's attendance and deployment information.
+
+Response Officers should not manually enter information already available in the database.
+
+For example:
+
+When a Response Officer selects a duty point, the system should automatically identify the guard assigned to that post and shift.
+
+This eliminates duplicate data entry.
+
+Deliverable: A properly integrated data foundation.
+
+# PHASE 2: DAILY GUARD PERFORMANCE ASSESSMENT
+
+Objective: Build the mobile assessment interface for Response Officers.
+
+This is the operational heart of the entire system.
+
+### Recommended workflow
+
+1. Response Officer logs in.
+2. Opens Guard Performance Assessment.
+3. Selects the shift being inspected.
+4. Selects the duty point.
+5. System retrieves the assigned guard.
+6. Officer completes the assessment.
+7. Officer submits scores and observations.
+8. Assessment enters the performance database.
+
+### Assessment criteria
+
+I recommend retaining a 100-point scoring framework.
+
+| Assessment category | Weight |
+|---|---:|
+| Punctuality & Attendance | 10 |
+| Uniform & Personal Appearance | 10 |
+| Alertness & Vigilance | 15 |
+| Professional Conduct | 10 |
+| Compliance with Post Orders | 15 |
+| Communication & Coordination | 10 |
+| Knowledge of Duties | 10 |
+| Post Maintenance & Neatness | 5 |
+| Initiative & Proactiveness | 10 |
+| Reporting & Record Keeping | 5 |
+| TOTAL | 100 |
+
+One important adjustment: Since attendance already exists in your system, automatically calculate the attendance component from verified attendance records.
+
+Response Officers should assess observable performance during inspections rather than independently awarding attendance marks.
+
+Also, exclude criteria that an officer has no reasonable opportunity to observe. For example, don't penalise a guard for reporting and record keeping if the duty point has no reporting register.
+
+### Assessment interface requirements
+
+- Mobile-first design.
+- Simple scoring controls.
+- Automatic total calculation.
+- Assessment comments.
+- Supporting photographs.
+- Automatic date and time.
+- Response Officer identification.
+- Duty point identification.
+- Guard identification.
+- Submission confirmation.
+
+Target completion time: 2–3 minutes.
+
+Deliverable: Fully functional daily assessment system.
+
+# PHASE 3: PERFORMANCE CALCULATION ENGINE
+
+Objective: Automatically calculate individual guard performance.
+
+This phase converts daily assessments into meaningful monthly performance records.
+
+### Recommended calculations
+
+Monthly Assessment Average:
+
+Total verified assessment scores ÷ Number of valid assessments.
+
+Attendance Score:
+
+Calculated from existing attendance records using approved attendance rules.
+
+Overall Monthly Performance:
+
+Combine the assessment average and attendance score.
+
+My suggested weighting:
+
+| Performance component | Weight |
+|---|---:|
+| Daily Performance Assessments | 85% |
+| Attendance & Punctuality | 15% |
+| TOTAL | 100% |
+
+Formula:
+
+Overall Score = (Assessment Average × 0.85) + (Attendance Score × 0.15)
+
+This ensures that actual performance during duty remains the primary consideration.
+
+Additional calculations:
+
+- Monthly average.
+- Assessment frequency.
+- Performance consistency.
+- Attendance compliance.
+- Improvement compared with previous months.
+- Number of outstanding assessments.
+
+Deliverable: An automated performance calculation engine.
+
+# PHASE 4: PERFORMANCE DASHBOARD & LEADERBOARD
+
+Objective: Give management a clear picture of individual and departmental performance.
+
+This is where the system becomes particularly interesting.
+
+### Recommended dashboard
+
+Include:
+
+- Total guards assessed.
+- Average departmental performance.
+- Top-performing officers.
+- Officers requiring improvement.
+- Assessment coverage.
+- Day shift performance.
+- Night shift performance.
+- Attendance performance.
+- Monthly performance trends.
+
+### Monthly leaderboard
+
+Example data:
+
+| Position | Officer | Score | Rating |
+|---|---|---:|---|
+| 1 | Guard A | 96.4% | Outstanding |
+| 2 | Guard B | 94.2% | Outstanding |
+| 3 | Guard C | 91.5% | Outstanding |
+| 4 | Guard D | 88.6% | Excellent |
+| 5 | Guard E | 86.3% | Excellent |
+
+Allow management to filter by:
+
+- Month.
+- Year.
+- Day shift.
+- Night shift.
+- Duty point.
+- Individual guard.
+
+Important: Only rank guards who meet the minimum assessment coverage requirement.
+
+I recommend starting with a minimum of 12 valid assessments per month, subject to adjustment based on actual working schedules and inspection opportunities.
+
+Deliverable: Automated monthly rankings and analytics.
+
+# PHASE 5: SUPERVISORY REVIEW & ACCOUNTABILITY
+
+Objective: Protect the credibility of the assessment system.
+
+Introduce a review workflow.
+
+Recommended hierarchy:
+
+Response Officer → Supervisor → Senior Supervisor → 2iC / Security Coordinator.
+
+Not every assessment needs approval at every level. Routine submissions should enter the system automatically, while flagged assessments and monthly award recommendations go through supervisory review.
+
+Introduce:
+
+- Assessment correction requests.
+- Suspicious scoring alerts.
+- Duplicate assessment detection.
+- Low-score justification.
+- High-score justification.
+- Assessment history.
+- Supervisor review comments.
+- Audit trail.
+
+Also introduce assessment distribution monitoring.
+
+For example, if one Response Officer consistently awards significantly lower scores than other assessors, management should be able to identify the pattern and review the assessments.
+
+Deliverable: Transparent and accountable assessment processes.
+
+# PHASE 6: GUARD PERFORMANCE PORTAL
+
+Objective: Allow guards to monitor their own performance.
+
+I strongly recommend this.
+
+Each guard should have access to a simplified personal performance page.
+
+Information displayed:
+
+- Current monthly average.
+- Previous monthly average.
+- Assessment history.
+- Attendance record.
+- Performance strengths.
+- Areas requiring improvement.
+- Supervisor feedback.
+- Recognition history.
+
+Guards should not see confidential disciplinary records or other officers' individual assessments.
+
+You could also introduce a feedback acknowledgement feature.
+
+This allows guards to confirm that they have received and reviewed their assessment feedback.
+
+Deliverable: A transparent performance feedback system.
+
+# PHASE 7: RECOGNITION & MONTHLY AWARDS
+
+Objective: Turn performance records into a structured recognition programme.
+
+Introduce a dedicated Monthly Recognition section.
+
+Suggested award categories:
+
+| Award | Selection basis |
+|---|---|
+| Security Officer of the Month | Highest eligible overall performance |
+| Best Day Shift Officer | Highest eligible day shift performance |
+| Best Night Shift Officer | Highest eligible night shift performance |
+| Most Disciplined Officer | Consistent professional conduct |
+| Most Punctual Officer | Attendance records |
+| Most Improved Officer | Improvement against previous performance |
+| Outstanding Service Award | Verified exceptional contribution |
+
+The system should generate monthly award recommendations automatically.
+
+However, final approval should remain with management.
+
+Additional features:
+
+- Monthly award certificates.
+- Recognition history.
+- Monthly winners archive.
+- Printable performance reports.
+- Recognition announcements.
+
+Deliverable: A complete digital recognition programme.
+
+---
+
+# 8. Final sidebar integration
+
+I recommend adding one module to your existing sidebar.
+
+ADMINISTRATION & INSIGHTS
+
+- Analytics & Reports
+- Guard Performance & Assessment
+- Disciplinary Records
+- Training & Assessment
+- Audit Trail
+
+Inside Guard Performance & Assessment, create these sections:
+
+1. Performance Overview.
+2. Daily Assessments.
+3. Monthly Leaderboard.
+4. Individual Performance.
+5. Response Officer Activity.
+6. Assessment Reviews.
+7. Monthly Recognition.
+8. Assessment Configuration.
+
+Response Officers should have a simplified assessment interface in their own navigation.
+
+# 9. Development timeline
+
+Here is the implementation sequence I recommend.
+
+| Phase | Development focus |
+|---|---|
+| 1 | Existing system integration |
+| 2 | Daily assessment interface |
+| 3 | Performance calculation engine |
+| 4 | Dashboard and leaderboard |
+| 5 | Supervisory review |
+| 6 | Guard performance portal |
+| 7 | Recognition and awards |
+
+Complete and test each phase before proceeding.
+
+# 10. Important rules to establish before development
+
+I would settle these operational rules before writing the calculation engine.
+
+1. Every guard must receive reasonably equal assessment opportunities.
+2. Assessments must correspond to actual duty assignments.
+3. Attendance information must come from the existing attendance module.
+4. Off-days and approved leave must not count as absenteeism.
+5. Assessments must not be silently edited after submission.
+6. Guards must have access to their own performance records.
+7. Supervisors must review disputed or flagged assessments.
+8. Monthly rankings must use verified scores.
+9. Guards with insufficient assessment coverage must be marked ineligible rather than assigned artificially low scores.
+10. Management retains final authority over monthly awards.
+
+---
+
+## My final recommendation
+
+Build this in the following order:
+
+1. Data integration.
+2. Daily assessment.
+3. Automatic scoring.
+4. Monthly leaderboard.
+5. Supervisory verification.
+6. Guard feedback.
+7. Recognition programme.
+
+Do not start with the leaderboard. Start with the assessment process and data integrity. The leaderboard will only be credible if the underlying assessments are fair and reliable.
+
+Your biggest advantage is the information your existing system already captures. By connecting attendance, deployment and daily inspections, you will have a much more complete picture of each officer's performance.
+
+The ultimate objective is to make excellent performance visible, identify weaknesses early, recognise commitment and establish a fair standard of accountability throughout the security unit.

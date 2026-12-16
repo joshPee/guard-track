@@ -24,6 +24,8 @@ export const PERMISSIONS: PermissionDef[] = [
   { key: 'ops.handovers.write', label: 'Manage Handovers', description: 'Submit and acknowledge shift handovers', group: 'Operations & Response' },
   { key: 'ops.reports.manage', label: 'Manage Daily Reports', description: 'Generate, submit and approve daily activity reports', group: 'Operations & Response' },
   { key: 'ops.attendance.manage', label: 'Manage Attendance', description: 'Correct attendance, manage duty assignments and shift notes', group: 'Operations & Response' },
+  { key: 'ops.assessments.write', label: 'Conduct Patrol Assessments', description: 'Submit daily guard performance assessments during patrols', group: 'Operations & Response' },
+  { key: 'hr.performance.review', label: 'Review Performance Assessments', description: 'Review, flag and correct guard performance assessments', group: 'Administration & Insights' },
   // Administration & Insights
   { key: 'hr.disciplinary.manage', label: 'Manage Disciplinary Records', description: 'Create and update disciplinary records', group: 'Administration & Insights' },
   { key: 'hr.training.manage', label: 'Manage Training Records', description: 'Record and update training & assessments', group: 'Administration & Insights' },

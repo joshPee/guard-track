@@ -28,6 +28,7 @@ import {
   ScrollText,
   UserCog,
   ExternalLink,
+  ClipboardCheck,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useEffect, useState } from 'react'
@@ -80,6 +81,7 @@ function getNavigationSections(role?: string): NavSection[] {
       label: 'ADMINISTRATION & INSIGHTS',
       items: [
         { name: 'Analytics & Reports', href: '/reports', icon: BarChart3 },
+        { name: 'Guard Performance', href: '/performance', icon: ClipboardCheck },
         { name: 'Disciplinary Records', href: '/disciplinary-records', icon: Gavel },
         { name: 'Training & Assessment', href: '/training-assessment', icon: GraduationCap },
         { name: 'Audit Trail', href: '/audit-trail', icon: ScrollText },

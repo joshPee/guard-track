@@ -34,6 +34,7 @@ const PERMISSION_GROUPS: { group: string; perms: { key: string; label: string; d
       { key: 'ops.handovers.write', label: 'Manage Handovers', description: 'Submit and acknowledge shift handovers' },
       { key: 'ops.reports.manage', label: 'Manage Daily Reports', description: 'Generate, submit and approve daily reports' },
       { key: 'ops.attendance.manage', label: 'Manage Attendance', description: 'Correct attendance, duty assignments and shift notes' },
+      { key: 'ops.assessments.write', label: 'Conduct Patrol Assessments', description: 'Submit daily guard performance assessments during patrols' },
     ],
   },
   {
@@ -42,6 +43,7 @@ const PERMISSION_GROUPS: { group: string; perms: { key: string; label: string; d
       { key: 'hr.disciplinary.manage', label: 'Manage Disciplinary Records', description: 'Create and update disciplinary records' },
       { key: 'hr.training.manage', label: 'Manage Training Records', description: 'Record and update training & assessments' },
       { key: 'hr.leave.approve', label: 'Approve Leave', description: 'Approve or reject leave and exeat requests' },
+      { key: 'hr.performance.review', label: 'Review Performance Assessments', description: 'Review, flag and correct guard performance assessments' },
     ],
   },
   {
