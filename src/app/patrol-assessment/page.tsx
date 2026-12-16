@@ -134,17 +134,31 @@ export default function PatrolAssessmentPage() {
     if (session?.user?.name) setOfficerName(session.user.name)
   }, [session?.user?.name])
 
+  // Officers scoped to a shift (User.shiftScope) only see their own shift —
+  // same rule supervisors have in /directory.
+  const scope = session?.user?.shiftScope as string | null | undefined
+  const allowedShifts = useMemo(() => {
+    if (scope !== 'DAY' && scope !== 'NIGHT') return shifts
+    const needle = scope.toLowerCase()
+    return shifts.filter((s) => s.name.toLowerCase().includes(needle))
+  }, [shifts, scope])
+
   useEffect(() => {
     if (!authenticated) return
     fetch('/api/shifts')
       .then((r) => (r.ok ? r.json() : []))
       .then((data: Shift[]) => {
-        setShifts(Array.isArray(data) ? data : [])
-        if (Array.isArray(data) && data.length > 0) setShiftId(pickCurrentShift(data))
+        const list = Array.isArray(data) ? data : []
+        setShifts(list)
+        const scoped = scope === 'DAY' || scope === 'NIGHT'
+          ? list.filter((s) => s.name.toLowerCase().includes(scope.toLowerCase()))
+          : list
+        const pool = scoped.length > 0 ? scoped : list
+        if (pool.length > 0) setShiftId(pickCurrentShift(pool))
       })
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [authenticated])
+  }, [authenticated, scope])
 
   const loadRoster = useCallback(async () => {
     if (!shiftId || !date) return
@@ -155,7 +169,12 @@ export default function PatrolAssessmentPage() {
         router.replace('/patrol-login')
         return
       }
-      const data = res.ok ? await res.json() : { posts: [] }
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data.error || 'Failed to load patrol roster')
+        setPosts([])
+        return
+      }
       setPosts(Array.isArray(data.posts) ? data.posts : [])
     } catch {
       toast.error('Failed to load patrol roster')
@@ -297,7 +316,7 @@ export default function PatrolAssessmentPage() {
         {/* Shift + date selectors */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 mb-4 shadow-sm">
           <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
-            {shifts.map((s) => (
+            {allowedShifts.map((s) => (
               <button
                 key={s.id}
                 onClick={() => setShiftId(s.id)}

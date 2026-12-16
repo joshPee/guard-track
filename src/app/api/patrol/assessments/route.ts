@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { logAudit } from '@/lib/audit'
 import { sessionCan } from '@/lib/permissions'
 import { ASSESSMENT_CRITERIA, computeAssessmentScore, attendanceScoreForStatus, computeDailyTotal } from '@/lib/performance'
+import { isNonDutyGuard, shiftTypeEligibleForShift } from '@/lib/duty-roster'
 
 export const dynamic = 'force-dynamic'
 
@@ -63,7 +64,7 @@ export async function POST(req: Request) {
         date: day,
       },
       include: {
-        guard: { select: { id: true, fullName: true, status: true } },
+        guard: { select: { id: true, fullName: true, status: true, shiftType: true, excludeFromDuty: true, designation: true } },
         dutyPoint: { select: { id: true, name: true } },
         shift: { select: { id: true, name: true } },
       },
@@ -73,6 +74,23 @@ export async function POST(req: Request) {
     }
     if (assignment.guard.status !== 'ACTIVE') {
       return NextResponse.json({ error: 'Cannot assess an inactive guard' }, { status: 400 })
+    }
+
+    // Same roster rule as /directory: the guard must be one supervisors could
+    // actually assign to this shift (not OUTSIDE, not a non-duty designation,
+    // shiftType matching the shift).
+    if (
+      isNonDutyGuard(assignment.guard) ||
+      !shiftTypeEligibleForShift(assignment.guard.shiftType, assignment.shift.name)
+    ) {
+      return NextResponse.json({ error: 'This guard is not on the duty roster for this shift' }, { status: 400 })
+    }
+
+    // The officer's account may be scoped to a single shift (same rule as
+    // supervisors in /directory) — they cannot assess outside their shift.
+    const scope = session?.user?.shiftScope as string | null | undefined
+    if ((scope === 'DAY' || scope === 'NIGHT') && !assignment.shift.name.toLowerCase().includes(scope.toLowerCase())) {
+      return NextResponse.json({ error: `Your account is scoped to the ${scope.toLowerCase()} shift` }, { status: 403 })
     }
 
     // Verified attendance status feeds the attendance component automatically.
