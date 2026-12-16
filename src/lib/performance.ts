@@ -18,15 +18,15 @@ export interface AssessmentCriterion {
 // Officer-scored criteria (90 points). Attendance contributes the remaining
 // 10 points automatically.
 export const ASSESSMENT_CRITERIA: AssessmentCriterion[] = [
-  { key: 'uniform', label: 'Uniform & Personal Appearance', weight: 10 },
-  { key: 'alertness', label: 'Alertness & Vigilance', weight: 15 },
-  { key: 'conduct', label: 'Professional Conduct', weight: 10 },
-  { key: 'postOrders', label: 'Compliance with Post Orders', weight: 15 },
-  { key: 'communication', label: 'Communication & Coordination', weight: 10 },
-  { key: 'knowledge', label: 'Knowledge of Duties', weight: 10 },
-  { key: 'postMaintenance', label: 'Post Maintenance & Neatness', weight: 5 },
-  { key: 'initiative', label: 'Initiative & Proactiveness', weight: 10 },
-  { key: 'reporting', label: 'Reporting & Record Keeping', weight: 5 },
+  { key: 'uniform', label: 'Uniform & Personal Appearance', weight: 10, hint: 'Full uniform, badges, clean & well-groomed' },
+  { key: 'alertness', label: 'Alertness & Vigilance', weight: 15, hint: 'Awake, scanning area, not distracted or dozing' },
+  { key: 'conduct', label: 'Professional Conduct', weight: 10, hint: 'Respectful, composed, no foul language or disputes' },
+  { key: 'postOrders', label: 'Compliance with Post Orders', weight: 15, hint: 'Follows instructions, procedures and access rules' },
+  { key: 'communication', label: 'Communication & Coordination', weight: 10, hint: 'Clear radio use, reports issues, works with team' },
+  { key: 'knowledge', label: 'Knowledge of Duties', weight: 10, hint: 'Knows post, equipment, emergency procedures' },
+  { key: 'postMaintenance', label: 'Post Maintenance & Neatness', weight: 5, hint: 'Post clean, organized, equipment tidy' },
+  { key: 'initiative', label: 'Initiative & Proactiveness', weight: 10, hint: 'Acts without prompting, reports hazards early' },
+  { key: 'reporting', label: 'Reporting & Record Keeping', weight: 5, hint: 'Logbook/occurrence entries accurate & timely' },
 ]
 
 export const ASSESSMENT_CRITERIA_TOTAL = ASSESSMENT_CRITERIA.reduce((s, c) => s + c.weight, 0)
