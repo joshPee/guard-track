@@ -7,6 +7,7 @@ import {
   Moon,
   User,
   LogOut,
+  ClipboardCheck,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -106,6 +107,14 @@ export function PortalNavbar({
                       My Profile
                     </Link>
                   </DropdownMenuItem>
+                  {session.user.role !== 'SUPERVISOR' && (session.user as any)?.permissions?.includes('ops.assessments.write') && (
+                    <DropdownMenuItem asChild>
+                      <Link href="/patrol-assessment" className="cursor-pointer">
+                        <ClipboardCheck className="mr-2 h-4 w-4 text-emerald-600" />
+                        Patrol Assessment
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     className="text-red-600 dark:text-red-400 cursor-pointer"

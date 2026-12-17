@@ -24,6 +24,7 @@ export async function GET(req: Request) {
     const status = searchParams.get('status')
     const assessor = searchParams.get('assessor')?.trim()
     const dutyPointId = searchParams.get('dutyPointId')
+    const shiftId = searchParams.get('shiftId')
     const from = searchParams.get('from')
     const to = searchParams.get('to')
 
@@ -42,6 +43,7 @@ export async function GET(req: Request) {
     if (guardId) where.guardId = guardId
     if (status && status !== 'ALL') where.status = status
     if (dutyPointId) where.dutyPointId = dutyPointId
+    if (shiftId) where.shiftId = shiftId
     if (assessor) where.assessedByName = { contains: assessor, mode: 'insensitive' }
 
     const assessments = await prisma.guardAssessment.findMany({

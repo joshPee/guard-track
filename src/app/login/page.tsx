@@ -73,10 +73,10 @@ export default function LoginPage() {
           {/* Heading Section */}
           <div className="text-center mb-6">
             <h1 className="text-2xl font-bold text-[#0c2b58] dark:text-white tracking-tight">
-              Staff & Admin Portal
+              Admin Portal
             </h1>
-            <p className="mt-1 text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 font-medium">
-              Pentecost Convention Centre • PCC SecOps
+            <p className="mt-1 text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 font-semibold tracking-wider">
+              PCC SECOPS
             </p>
           </div>
 
@@ -165,7 +165,7 @@ export default function LoginPage() {
                   </>
                 ) : (
                   <>
-                    <span>Sign In to PCC SecOps</span>
+                    <span>Sign In to PCC SECOPS</span>
                     <span className="text-base font-semibold">→</span>
                   </>
                 )}
@@ -173,14 +173,14 @@ export default function LoginPage() {
             </div>
           </form>
 
-          {/* Bottom Back Link */}
+          {/* Bottom Kiosk Link */}
           <div className="mt-7 text-center">
             <Link
-              href="/attendance"
+              href="/check-in"
               className="text-xs font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors inline-flex items-center gap-1.5"
             >
               <span>←</span>
-              <span>Back to Attendance Register</span>
+              <span>Go to Check-In Kiosk</span>
             </Link>
           </div>
         </div>

@@ -29,6 +29,8 @@ import {
   Printer,
   CloudOff,
   Wifi,
+  QrCode,
+  X,
 } from 'lucide-react'
 import Link from 'next/link'
 import {
@@ -93,7 +95,7 @@ const QUEUE_KEY = 'patrol-assessments-queue'
 const DRAFT_PREFIX = 'patrol-draft-'
 
 function todayStr() {
-  return new Date().toISOString().split('T')[0]
+  return format(new Date(), 'yyyy-MM-dd')
 }
 
 function buzz(pattern: number | number[] = 15) {
@@ -161,6 +163,12 @@ export default function PatrolAssessmentPage() {
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [dupAck, setDupAck] = useState(false)
+  const [checkpointVerified, setCheckpointVerified] = useState(false)
+  const [scanOpen, setScanOpen] = useState(false)
+  const [scanCode, setScanCode] = useState('')
+  const [scanError, setScanError] = useState<string | null>(null)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const scanStreamRef = useRef<MediaStream | null>(null)
 
   // Offline queue
   const [queue, setQueue] = useState<PendingSubmission[]>([])
@@ -375,8 +383,35 @@ export default function PatrolAssessmentPage() {
     })
   }, [posts, rosterFilter, guardQuery])
 
-  const draftKeyFor = (post: PatrolPost) =>
-    `${DRAFT_PREFIX}${post.guard.id}:${post.dutyPoint.id}:${date}:${shiftId}`
+  const draftKeyFor = useCallback(
+    (post: PatrolPost) => `${DRAFT_PREFIX}${post.guard.id}:${post.dutyPoint.id}:${date}:${shiftId}`,
+    [date, shiftId]
+  )
+
+  const [draftPostIds, setDraftPostIds] = useState<Set<string>>(new Set())
+
+  const refreshDrafts = useCallback(
+    (list: PatrolPost[]) => {
+      const next = new Set<string>()
+      const now = Date.now()
+      for (const p of list) {
+        try {
+          const raw = localStorage.getItem(draftKeyFor(p))
+          if (!raw) continue
+          const d = JSON.parse(raw)
+          if (d && typeof d.ts === 'number' && now - d.ts < 24 * 3600 * 1000 && d.scores) {
+            next.add(p.assignmentId)
+          }
+        } catch {}
+      }
+      setDraftPostIds(next)
+    },
+    [draftKeyFor]
+  )
+
+  useEffect(() => {
+    if (!selected) refreshDrafts(posts)
+  }, [posts, selected, refreshDrafts])
 
   const ratedCount = ASSESSMENT_CRITERIA.filter((c) => typeof scores[c.key] === 'number').length
   const allRated = ratedCount === ASSESSMENT_CRITERIA.length
@@ -387,12 +422,13 @@ export default function PatrolAssessmentPage() {
     return { officer, attendance: att, total: computeDailyTotal(officer, selected?.attendance?.status ?? null) }
   }, [scores, selected])
 
-  const selectPost = (post: PatrolPost) => {
+  const selectPost = useCallback((post: PatrolPost, verified = false) => {
     setSelected(post)
     setScores({})
     setComments('')
     setSubmitted(false)
     setDupAck(false)
+    setCheckpointVerified(verified)
 
     // Restore any saved draft for this post/date/shift (24h expiry).
     try {
@@ -406,7 +442,101 @@ export default function PatrolAssessmentPage() {
         }
       }
     } catch {}
-  }
+  }, [draftKeyFor])
+
+  // Auto-select post when arriving from a QR checkpoint URL (?post=<dutyPointId>)
+  useEffect(() => {
+    if (!posts.length || selected) return
+    const param = new URLSearchParams(window.location.search).get('post')
+    if (!param) return
+    const match = posts.find((p) => p.dutyPoint.id === param)
+    if (match) {
+      selectPost(match, true)
+      buzz([30, 30])
+      toast.success(`Checkpoint verified: ${match.dutyPoint.name}`)
+    }
+  }, [posts, selected, selectPost])
+
+  const matchAndVerifyCheckpoint = useCallback((rawValue: string) => {
+    const cleaned = rawValue.trim()
+    if (!cleaned) return false
+    let targetId = cleaned
+    try {
+      if (cleaned.includes('post=')) {
+        const u = new URL(cleaned, window.location.origin)
+        targetId = u.searchParams.get('post') || cleaned
+      }
+    } catch {}
+    const match = posts.find(
+      (p) => p.dutyPoint.id === targetId || p.dutyPoint.name.toLowerCase() === targetId.toLowerCase()
+    )
+    if (!match) {
+      setScanError('No assigned post on this shift matches that QR code.')
+      return false
+    }
+    setScanOpen(false)
+    setScanCode('')
+    setScanError(null)
+    selectPost(match, true)
+    buzz([40, 30, 40])
+    toast.success(`Checkpoint verified: ${match.dutyPoint.name}`)
+    return true
+  }, [posts, selectPost])
+
+  useEffect(() => {
+    if (!scanOpen) {
+      scanStreamRef.current?.getTracks().forEach((t) => t.stop())
+      scanStreamRef.current = null
+      return
+    }
+    let cancelled = false
+    let rafId = 0
+    const startScanner = async () => {
+      setScanError(null)
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setScanError('Camera unavailable — enter the post code below.')
+        return
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop())
+          return
+        }
+        scanStreamRef.current = stream
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream
+          await videoRef.current.play().catch(() => {})
+        }
+        const Detector = (window as any).BarcodeDetector
+        if (!Detector) {
+          setScanError('Live QR scan not supported in this browser — enter post code below.')
+          return
+        }
+        const detector = new Detector({ formats: ['qr_code'] })
+        const tick = async () => {
+          if (cancelled || !videoRef.current) return
+          try {
+            const codes = await detector.detect(videoRef.current)
+            if (codes?.length > 0 && codes[0].rawValue) {
+              if (matchAndVerifyCheckpoint(codes[0].rawValue)) return
+            }
+          } catch {}
+          rafId = requestAnimationFrame(tick)
+        }
+        rafId = requestAnimationFrame(tick)
+      } catch {
+        if (!cancelled) setScanError('Camera permission denied — enter the post code below.')
+      }
+    }
+    startScanner()
+    return () => {
+      cancelled = true
+      if (rafId) cancelAnimationFrame(rafId)
+      scanStreamRef.current?.getTracks().forEach((t) => t.stop())
+      scanStreamRef.current = null
+    }
+  }, [scanOpen, matchAndVerifyCheckpoint])
 
   // Autosave the in-progress assessment so an interruption doesn't lose work.
   useEffect(() => {
@@ -447,6 +577,13 @@ export default function PatrolAssessmentPage() {
     }
 
     setSubmitting(true)
+    const cleanComments = comments.trim()
+    const finalComments = checkpointVerified
+      ? cleanComments
+        ? `[QR Checkpoint Verified] ${cleanComments}`
+        : '[QR Checkpoint Verified]'
+      : cleanComments || null
+
     const payload = {
       date,
       shiftId,
@@ -454,7 +591,7 @@ export default function PatrolAssessmentPage() {
       guardId: selected.guard.id,
       assessedByName: officerName.trim(),
       scores,
-      comments: comments.trim() || null,
+      comments: finalComments,
     }
 
     try {
@@ -549,7 +686,7 @@ export default function PatrolAssessmentPage() {
     <div className="min-h-screen bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans print:bg-white">
       {/* Compact patrol header */}
       <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 print:hidden">
-        <div className="flex items-center gap-2.5 h-14 px-4 max-w-lg mx-auto">
+        <div className="flex items-center gap-2.5 h-14 px-4 max-w-2xl mx-auto">
           <img src="/pcc.png" alt="PCC" className="w-8 h-8 object-contain shrink-0" />
           <div className="min-w-0">
             <p className="text-sm font-bold text-slate-900 dark:text-white leading-tight">Patrol Assessment</p>
@@ -641,7 +778,7 @@ export default function PatrolAssessmentPage() {
       )}
 
       <main
-        className="flex-1 w-full max-w-lg mx-auto px-4 py-4 pb-28 print:hidden"
+        className="flex-1 w-full max-w-2xl mx-auto px-4 py-4 pb-28 print:hidden"
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
@@ -657,8 +794,8 @@ export default function PatrolAssessmentPage() {
           </p>
         </div>
 
-        {/* Shift + date selectors — sticky while scrolling the roster */}
-        <div className="sticky top-14 z-30 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-3 mb-4 shadow-md">
+        {/* Shift + date selectors */}
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 mb-4 shadow-sm">
           {allowedShifts.length <= 1 ? (
             <div className="px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white border border-emerald-600 shadow-sm inline-flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5" />
@@ -735,25 +872,34 @@ export default function PatrolAssessmentPage() {
                 className="h-10 text-sm pl-9 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-xl"
               />
             </div>
-            <div className="flex gap-1.5">
-              {([
-                { id: 'ALL' as const, label: `All (${posts.length})` },
-                { id: 'PENDING' as const, label: `Pending (${posts.length - assessedCount})` },
-                { id: 'DONE' as const, label: `Done (${assessedCount})` },
-              ]).map((f) => (
-                <button
-                  key={f.id}
-                  onClick={() => setRosterFilter(f.id)}
-                  className={cn(
-                    'px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all active:scale-95',
-                    rosterFilter === f.id
-                      ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white'
-                      : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
-                  )}
-                >
-                  {f.label}
-                </button>
-              ))}
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex gap-1.5">
+                {([
+                  { id: 'ALL' as const, label: `All (${posts.length})` },
+                  { id: 'PENDING' as const, label: `Pending (${posts.length - assessedCount})` },
+                  { id: 'DONE' as const, label: `Done (${assessedCount})` },
+                ]).map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => setRosterFilter(f.id)}
+                    className={cn(
+                      'px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all active:scale-95',
+                      rosterFilter === f.id
+                        ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white'
+                        : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+                    )}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setScanOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/50 active:scale-95"
+              >
+                <QrCode className="h-3.5 w-3.5" /> Scan Post QR
+              </button>
             </div>
           </div>
         )}
@@ -837,6 +983,11 @@ export default function PatrolAssessmentPage() {
                   </div>
                   <div className="flex flex-col items-end gap-1.5 shrink-0">
                     {attendanceBadge(post.attendance?.status)}
+                    {draftPostIds.has(post.assignmentId) && (
+                      <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 px-1.5 py-0.5 rounded">
+                        Draft
+                      </span>
+                    )}
                     {post.assessed ? (
                       <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
                         <CheckCircle2 className="h-3.5 w-3.5" /> Done
@@ -864,9 +1015,9 @@ export default function PatrolAssessmentPage() {
         <div className="fixed inset-0 z-50 bg-slate-50 dark:bg-slate-950 flex flex-col print:hidden">
           {/* Sticky header */}
           <div className="shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 py-3">
-            <div className="flex items-center gap-3 max-w-lg mx-auto">
+            <div className="flex items-center gap-3 max-w-2xl mx-auto">
               <button
-                onClick={() => setSelected(null)}
+                onClick={() => { setSelected(null); if (submitted) loadRoster() }}
                 className="p-2 -ml-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
                 aria-label="Back to posts"
               >
@@ -886,7 +1037,7 @@ export default function PatrolAssessmentPage() {
 
           {/* Scrollable body */}
           <div className="flex-1 overflow-y-auto overscroll-contain">
-            <div className="max-w-lg mx-auto px-4 py-4 space-y-4">
+            <div className="max-w-2xl mx-auto px-4 py-4 space-y-4">
               {/* Guard summary */}
               <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex items-center gap-3">
                 {selected.guard.photoUrl ? (
@@ -900,7 +1051,7 @@ export default function PatrolAssessmentPage() {
                   <p className="font-bold text-slate-900 dark:text-white text-[15px]">{selected.guard.fullName}</p>
                   <p className="text-xs font-mono text-slate-500">{selected.guard.badgeId}</p>
                   {selected.guard.designation && <p className="text-[11px] text-slate-400">{selected.guard.designation}</p>}
-                  <p className="text-[11px] text-slate-400 mt-0.5">{format(new Date(date), 'EEE, MMM d, yyyy')}</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">{format(new Date(`${date}T00:00:00`), 'EEE, MMM d, yyyy')}</p>
                   {selected.recentScores.length > 0 && (
                     <p className="text-[10px] text-slate-400 mt-1">
                       Last scores:{' '}
@@ -914,6 +1065,13 @@ export default function PatrolAssessmentPage() {
                   )}
                 </div>
               </div>
+
+              {checkpointVerified && (
+                <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                  <QrCode className="h-4 w-4 shrink-0" />
+                  QR Checkpoint Verified — physical post visit logged
+                </div>
+              )}
 
               {selected.assessmentCount > 0 && (
                 <p className={cn(
@@ -980,12 +1138,12 @@ export default function PatrolAssessmentPage() {
                       </button>
                     </div>
                   </div>
-                  <div className="space-y-2.5">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                     {ASSESSMENT_CRITERIA.map((c, idx) => {
                       const rating = scores[c.key]
                       const pts = rating ? ratingToPoints(rating, c.weight) : null
                       return (
-                        <div key={c.key} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-sm">
+                        <div key={c.key} id={`criterion-${c.key}`} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 shadow-sm">
                           <div className="flex items-start justify-between gap-2 mb-1">
                             <p className="text-[13px] font-bold text-slate-800 dark:text-slate-200 leading-snug">
                               {idx + 1}. {c.label}
@@ -1072,7 +1230,7 @@ export default function PatrolAssessmentPage() {
           {/* Sticky footer: live score + submit */}
           {!submitted && (
             <div className="shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 px-4 py-3">
-              <div className="max-w-lg mx-auto flex items-center gap-4">
+              <div className="max-w-2xl mx-auto flex items-center gap-4">
                 <div className="min-w-0 flex-1">
                   <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Est. Score</p>
                   <p className="text-xl font-black text-slate-900 dark:text-white leading-tight">
@@ -1099,9 +1257,16 @@ export default function PatrolAssessmentPage() {
                 </Button>
               </div>
               {!allRated ? (
-                <p className="text-[10px] text-slate-400 text-center mt-1.5 flex items-center justify-center gap-1">
-                  <Star className="h-3 w-3" /> Rate all {ASSESSMENT_CRITERIA.length} criteria to submit
-                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const missing = ASSESSMENT_CRITERIA.find((c) => typeof scores[c.key] !== 'number')
+                    if (missing) document.getElementById(`criterion-${missing.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  }}
+                  className="w-full text-[10px] text-slate-500 hover:text-emerald-600 text-center mt-1.5 flex items-center justify-center gap-1"
+                >
+                  <Star className="h-3 w-3" /> Rate all {ASSESSMENT_CRITERIA.length} criteria to submit — tap to jump to next
+                </button>
               ) : dupAck ? (
                 <p className="text-[10px] text-rose-500 text-center mt-1.5 font-semibold">
                   Tap &quot;Confirm Submit&quot; to log a second assessment for this post
@@ -1109,6 +1274,43 @@ export default function PatrolAssessmentPage() {
               ) : null}
             </div>
           )}
+        </div>
+      )}
+
+      {/* ── QR Checkpoint Scanner Modal ─────────────────────────────────── */}
+      {scanOpen && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 print:hidden">
+          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <QrCode className="h-4 w-4 text-emerald-600" /> Scan Post Checkpoint
+              </h2>
+              <button onClick={() => setScanOpen(false)} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="relative rounded-xl overflow-hidden bg-slate-950 aspect-video flex items-center justify-center">
+              <video ref={videoRef} playsInline muted className="w-full h-full object-cover" />
+            </div>
+            {scanError && <p className="text-[11px] text-amber-600 dark:text-amber-400">{scanError}</p>}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                matchAndVerifyCheckpoint(scanCode)
+              }}
+              className="flex gap-2"
+            >
+              <Input
+                value={scanCode}
+                onChange={(e) => setScanCode(e.target.value)}
+                placeholder="Or enter post name / ID…"
+                className="h-10 text-sm flex-1"
+              />
+              <Button type="submit" size="sm" className="h-10 bg-emerald-600 hover:bg-emerald-700 text-white">
+                Verify
+              </Button>
+            </form>
+          </div>
         </div>
       )}
 

@@ -8,6 +8,36 @@ import { sessionCan } from '@/lib/permissions'
 
 export const dynamic = 'force-dynamic'
 
+export async function GET(req: Request) {
+  try {
+    const session = await getServerSession(authOptions)
+    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+    const { searchParams } = new URL(req.url)
+    const guardId = searchParams.get('guardId')
+    const month = searchParams.get('month')
+
+    const where: any = {}
+    if (guardId) where.guardId = guardId
+    if (month) where.month = month
+
+    const awards = await prisma.monthlyAward.findMany({
+      where,
+      include: {
+        guard: { select: { id: true, fullName: true, badgeId: true } },
+        approvedBy: { select: { id: true, name: true } },
+      },
+      orderBy: { month: 'desc' },
+      take: 100,
+    })
+
+    return NextResponse.json(awards)
+  } catch (error) {
+    console.error('awards GET error:', error)
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+  }
+}
+
 const awardSchema = z.object({
   month: z.string().regex(/^\d{4}-\d{2}$/, 'month must be YYYY-MM'),
   category: z.enum([

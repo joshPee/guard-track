@@ -3,11 +3,11 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { AlertTriangle, Clock, UserX, CalendarCheck, ArrowRight } from 'lucide-react'
+import { AlertTriangle, Clock, UserX, CalendarCheck, ArrowRight, ClipboardCheck, ShieldAlert } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 
 interface NeedsAttentionItem {
-  type: 'late' | 'absent' | 'leave' | 'missing-checkout'
+  type: 'late' | 'absent' | 'leave' | 'missing-checkout' | 'assessments' | 'incidents'
   count: number
   label: string
   href: string
@@ -22,13 +22,17 @@ export function NeedsAttentionCard() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [attendanceRes, leaveRes] = await Promise.all([
+        const [attendanceRes, leaveRes, assessRes, incidentsRes] = await Promise.all([
           fetch('/api/attendance?date=' + new Date().toISOString().split('T')[0]),
           fetch('/api/leave?status=PENDING'),
+          fetch('/api/performance/assessments?status=SUBMITTED'),
+          fetch('/api/incidents?status=OPEN'),
         ])
 
         const attendanceData = attendanceRes.ok ? await attendanceRes.json() : null
         const leaveData = leaveRes.ok ? await leaveRes.json() : null
+        const assessList = assessRes.ok ? await assessRes.json() : null
+        const incidentsData = incidentsRes.ok ? await incidentsRes.json() : null
 
         const attentionItems: NeedsAttentionItem[] = []
 
@@ -83,6 +87,33 @@ export function NeedsAttentionCard() {
               color: 'text-purple-600 dark:text-purple-400',
             })
           }
+        }
+
+        if (Array.isArray(assessList) && assessList.length > 0) {
+          attentionItems.push({
+            type: 'assessments',
+            count: assessList.length,
+            label: 'Unreviewed patrol assessments',
+            href: '/performance',
+            icon: ClipboardCheck,
+            color: 'text-emerald-600 dark:text-emerald-400',
+          })
+        }
+
+        const openIncidents = Array.isArray(incidentsData)
+          ? incidentsData.length
+          : Array.isArray(incidentsData?.incidents)
+            ? incidentsData.incidents.length
+            : 0
+        if (openIncidents > 0) {
+          attentionItems.push({
+            type: 'incidents',
+            count: openIncidents,
+            label: 'Open security incidents',
+            href: '/incidents',
+            icon: ShieldAlert,
+            color: 'text-rose-600 dark:text-rose-400',
+          })
         }
 
         setItems(attentionItems)

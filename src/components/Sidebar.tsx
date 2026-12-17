@@ -29,6 +29,7 @@ import {
   UserCog,
   ExternalLink,
   ClipboardCheck,
+  CalendarOff,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useEffect, useState } from 'react'
@@ -57,6 +58,7 @@ function getNavigationSections(role?: string): NavSection[] {
         { name: 'Duty Roster', href: '/daily-assignments', icon: ClipboardList },
         { name: 'Post & Deployment', href: '/duty-points', icon: MapPin },
         { name: 'Personnel Management', href: '/guards', icon: Users },
+        { name: 'Leave Management', href: '/leave', icon: CalendarOff },
         { name: 'Attendance & Roll Call', href: '/attendance', icon: Shield },
       ],
     },
@@ -146,7 +148,7 @@ export function DashboardSidebar() {
   const sections = getNavigationSections(session?.user?.role)
 
   const badges: Record<string, number> = {
-    'Personnel Management': pendingLeaveCount,
+    'Leave Management': pendingLeaveCount,
   }
 
   return (

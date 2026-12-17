@@ -66,7 +66,7 @@ export default function PatrolLoginPage() {
                 Patrol Assessment
               </h1>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-medium">
-                PCC SecOps · Sign in to assess guards on patrol
+                <span className="font-semibold tracking-wider">PCC SECOPS</span> · Sign in to assess guards on patrol
               </p>
             </div>
 
@@ -128,7 +128,7 @@ export default function PatrolLoginPage() {
             </form>
 
             <p className="text-[10px] text-slate-400 text-center mt-5 leading-relaxed">
-              Access requires a PCC SecOps account with patrol assessment
+              Access requires a PCC SECOPS account with patrol assessment
               permission. Contact your supervisor for an account.
             </p>
           </div>

@@ -17,11 +17,12 @@ import { toast } from '@/components/ui/toast'
 import { NumberTicker } from '@/components/magicui/number-ticker'
 import {
   ClipboardCheck, Trophy, Medal, TrendingUp, TrendingDown, Minus,
-  ShieldCheck, Search, ChevronLeft, ChevronRight,
+  ShieldCheck, Search, ChevronLeft, ChevronRight, ChevronDown,
   Award, Star, Flag, CheckCheck, XCircle, BarChart3, Users,
-  Sun, Moon, Clock,
+  Sun, Moon, Clock, Download, Printer,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { ASSESSMENT_CRITERIA, RATING_LABELS, ratingToPoints } from '@/lib/performance'
 import { format } from 'date-fns'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -100,6 +101,14 @@ const RATING_STYLE: Record<string, string> = {
   'Needs Improvement': 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
 }
 
+const RATING_BAR_STYLE: Record<string, string> = {
+  Outstanding: 'bg-emerald-500',
+  Excellent: 'bg-teal-500',
+  Good: 'bg-blue-500',
+  Fair: 'bg-amber-500',
+  'Needs Improvement': 'bg-rose-500',
+}
+
 const ASSESSMENT_STATUS_STYLE: Record<string, string> = {
   SUBMITTED: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
   FLAGGED: 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
@@ -111,6 +120,21 @@ function shiftMonth(month: string, delta: number) {
   const d = new Date(`${month}-01T00:00:00`)
   d.setMonth(d.getMonth() + delta)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
+function downloadCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
+  const escape = (v: string | number | null | undefined) => {
+    const s = String(v ?? '')
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const csv = [headers.map(escape).join(','), ...rows.map((r) => r.map(escape).join(','))].join('\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
 }
 
 export default function PerformancePage() {
@@ -136,14 +160,25 @@ export default function PerformancePage() {
   const [awardGuardId, setAwardGuardId] = useState<Record<string, string>>({})
   const [awardSaving, setAwardSaving] = useState<string | null>(null)
   const [pendingReview, setPendingReview] = useState(0)
+  const [certAward, setCertAward] = useState<{
+    categoryLabel: string
+    guardName: string
+    badgeId: string
+    score: number | null
+    approvedBy: string | null
+  } | null>(null)
 
   // Alert: assessments submitted but not yet reviewed (admin portal badge).
-  useEffect(() => {
+  const loadPendingCount = useCallback(() => {
     fetch('/api/performance/assessments?status=SUBMITTED', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : []))
       .then((list) => setPendingReview(Array.isArray(list) ? list.length : 0))
       .catch(() => {})
   }, [])
+
+  useEffect(() => {
+    loadPendingCount()
+  }, [loadPendingCount])
 
   useEffect(() => {
     fetch('/api/users/me')
@@ -176,12 +211,14 @@ export default function PerformancePage() {
     setAssessmentsLoading(true)
     try {
       const params = new URLSearchParams({ month, status: statusFilter })
+      if (shiftId !== 'ALL') params.set('shiftId', shiftId)
+      if (dutyPointId !== 'ALL') params.set('dutyPointId', dutyPointId)
       const res = await fetch(`/api/performance/assessments?${params}`, { cache: 'no-store' })
       if (res.ok) setAssessments(await res.json())
     } finally {
       setAssessmentsLoading(false)
     }
-  }, [month, statusFilter])
+  }, [month, statusFilter, shiftId, dutyPointId])
 
   useEffect(() => {
     if (tab === 'assessments') loadAssessments()
@@ -193,6 +230,16 @@ export default function PerformancePage() {
     if (!q) return data.guards
     return data.guards.filter((g) => g.fullName.toLowerCase().includes(q) || g.badgeId.toLowerCase().includes(q))
   }, [data, guardSearch])
+
+  const filteredAssessments = useMemo(() => {
+    const q = guardSearch.trim().toLowerCase()
+    if (!q) return assessments
+    return assessments.filter((a) =>
+      a.guard.fullName.toLowerCase().includes(q) ||
+      a.guard.badgeId.toLowerCase().includes(q) ||
+      a.assessedByName.toLowerCase().includes(q)
+    )
+  }, [assessments, guardSearch])
 
   const submitReview = async () => {
     if (!reviewTarget) return
@@ -210,6 +257,7 @@ export default function PerformancePage() {
       setReviewNotes('')
       loadAssessments()
       loadMonthly()
+      loadPendingCount()
     } catch (e: any) {
       toast.error(e.message || 'Review failed')
     } finally {
@@ -254,7 +302,11 @@ export default function PerformancePage() {
     { id: 'recognition' as const, label: 'Recognition', icon: Award },
   ]
 
-  const monthLabel = data ? format(new Date(`${data.month}-01T00:00:00`), 'MMMM yyyy') : month
+  const monthLabel = useMemo(() => {
+    const raw = data?.month || month
+    if (!/^\d{4}-\d{2}$/.test(raw)) return raw
+    return format(new Date(`${raw}-01T00:00:00`), 'MMMM yyyy')
+  }, [data?.month, month])
 
   return (
     <div className="space-y-4 sm:space-y-6 font-ibm-plex-sans">
@@ -276,7 +328,14 @@ export default function PerformancePage() {
             <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => setMonth(shiftMonth(month, -1))}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="h-9 w-36 text-sm" />
+            <Input
+              type="month"
+              value={month}
+              onChange={(e) => {
+                if (/^\d{4}-\d{2}$/.test(e.target.value)) setMonth(e.target.value)
+              }}
+              className="h-9 w-36 text-sm"
+            />
             <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => setMonth(shiftMonth(month, 1))}>
               <ChevronRight className="h-4 w-4" />
             </Button>
@@ -303,10 +362,15 @@ export default function PerformancePage() {
               ))}
             </SelectContent>
           </Select>
-          {tab === 'leaderboard' && (
+          {(tab === 'leaderboard' || tab === 'assessments') && (
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <Input value={guardSearch} onChange={(e) => setGuardSearch(e.target.value)} placeholder="Search guard…" className="pl-9 h-10 text-sm" />
+              <Input
+                value={guardSearch}
+                onChange={(e) => setGuardSearch(e.target.value)}
+                placeholder={tab === 'assessments' ? 'Search guard or assessor…' : 'Search guard…'}
+                className="pl-9 h-10 text-sm"
+              />
             </div>
           )}
         </CardContent>
@@ -340,17 +404,18 @@ export default function PerformancePage() {
       ) : !data ? (
         <Card><EmptyState icon={ClipboardCheck} title="No data" description="Select a month to view performance data." /></Card>
       ) : tab === 'overview' ? (
-        <OverviewTab data={data} monthLabel={monthLabel} />
+        <OverviewTab data={data} monthLabel={monthLabel} pendingReview={pendingReview} />
       ) : tab === 'leaderboard' ? (
-        <LeaderboardTab guards={filteredGuards} minAssessments={data.minAssessments} />
+        <LeaderboardTab guards={filteredGuards} minAssessments={data.minAssessments} month={data.month} />
       ) : tab === 'assessments' ? (
         <AssessmentsTab
-          assessments={assessments}
+          assessments={filteredAssessments}
           loading={assessmentsLoading}
           statusFilter={statusFilter}
           setStatusFilter={setStatusFilter}
           canReview={canReview}
           pendingReview={pendingReview}
+          month={month}
           onReview={(a, status) => { setReviewTarget(a); setReviewStatus(status); setReviewNotes(a.reviewNotes || '') }}
         />
       ) : (
@@ -362,8 +427,44 @@ export default function PerformancePage() {
           setAwardGuardId={setAwardGuardId}
           awardSaving={awardSaving}
           onApprove={approveAward}
+          onPrintCert={(award, catLabel) => setCertAward({
+            categoryLabel: catLabel,
+            guardName: award.guard.fullName,
+            badgeId: award.guard.badgeId,
+            score: award.score,
+            approvedBy: award.approvedBy?.name ?? null,
+          })}
         />
       )}
+
+      {/* Certificate Preview Dialog */}
+      <Dialog open={!!certAward} onOpenChange={(v) => !v && setCertAward(null)}>
+        <DialogContent className="sm:max-w-lg print:border-0 print:shadow-none">
+          <div className="border-4 border-double border-amber-500/70 rounded-2xl p-6 text-center bg-gradient-to-b from-amber-50/40 to-white dark:from-amber-950/20 dark:to-slate-900">
+            <img src="/pcc.png" alt="PCC" className="h-12 w-12 object-contain mx-auto mb-2" />
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">PCC SECOPS · Certificate of Recognition</p>
+            <h3 className="text-xl font-black text-slate-900 dark:text-white mt-2">{certAward?.categoryLabel}</h3>
+            <p className="text-xs text-slate-500 mt-1">{monthLabel}</p>
+            <div className="my-5 py-3 border-y border-slate-200 dark:border-slate-700">
+              <p className="text-xs text-slate-500">Awarded to</p>
+              <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">{certAward?.guardName}</p>
+              <p className="text-xs font-mono text-slate-400 mt-0.5">Badge: {certAward?.badgeId}</p>
+              {certAward?.score !== null && certAward?.score !== undefined && (
+                <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 mt-1">Verified Score: {certAward.score}/100</p>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-400">
+              {certAward?.approvedBy ? `Approved by ${certAward.approvedBy}` : 'Approved by Management'}
+            </p>
+          </div>
+          <DialogFooter className="print:hidden">
+            <Button variant="outline" onClick={() => setCertAward(null)}>Close</Button>
+            <Button onClick={() => window.print()} className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5">
+              <Printer className="h-4 w-4" /> Print Certificate
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Review Dialog */}
       <Dialog open={!!reviewTarget} onOpenChange={(v) => !v && setReviewTarget(null)}>
@@ -375,6 +476,22 @@ export default function PerformancePage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
+            {reviewTarget?.scores && (
+              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-2.5 max-h-40 overflow-y-auto space-y-1">
+                {ASSESSMENT_CRITERIA.map((c) => {
+                  const r = reviewTarget.scores[c.key]
+                  const pts = typeof r === 'number' ? ratingToPoints(r, c.weight) : null
+                  return (
+                    <div key={c.key} className="flex items-center justify-between text-[11px]">
+                      <span className="text-slate-600 dark:text-slate-400 truncate pr-2">{c.label}</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 shrink-0">
+                        {typeof r === 'number' ? `${r}/5 (${RATING_LABELS[r]}) · +${pts}` : '—'}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
             <div>
               <Label className="text-xs">Outcome</Label>
               <Select value={reviewStatus} onValueChange={(v) => setReviewStatus(v as any)}>
@@ -412,18 +529,17 @@ export default function PerformancePage() {
 
 // ─── Overview Tab ───────────────────────────────────────────────────────────
 
-function OverviewTab({ data, monthLabel }: { data: MonthlyData; monthLabel: string }) {
-  const deptAvg = data.summary.deptAvg
+function OverviewTab({ data, monthLabel, pendingReview }: { data: MonthlyData; monthLabel: string; pendingReview: number }) {
   const flagged = data.assessorStats.filter((a) => Math.abs(a.deviation) >= 8)
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: 'Guards Assessed', value: data.summary.guardsAssessed, sub: `of ${data.summary.activeGuards} active`, cls: 'text-emerald-600 dark:text-emerald-400' },
-          { label: 'Assessment Coverage', value: `${data.summary.coveragePct}%`, sub: 'guards with ≥1 assessment', cls: 'text-blue-600 dark:text-blue-400' },
-          { label: 'Department Average', value: deptAvg, sub: monthLabel, cls: 'text-violet-600 dark:text-violet-400' },
-          { label: 'Total Assessments', value: data.summary.totalAssessments, sub: `min ${data.minAssessments}/guard for ranking`, cls: 'text-amber-600 dark:text-amber-400' },
+          { label: 'Ranking Eligible', value: data.summary.eligibleCount, sub: `of ${data.summary.guardsAssessed} assessed (min ${data.minAssessments})`, cls: 'text-emerald-600 dark:text-emerald-400' },
+          { label: 'Awaiting Review', value: pendingReview, sub: 'submitted across all months', cls: pendingReview > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-600 dark:text-slate-400' },
+          { label: 'Outlier Assessors', value: flagged.length, sub: `±8 pts vs ${monthLabel} avg`, cls: flagged.length > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-blue-600 dark:text-blue-400' },
+          { label: 'Awards Approved', value: `${data.awards.length}/${AWARD_CATEGORIES.length}`, sub: monthLabel, cls: 'text-violet-600 dark:text-violet-400' },
         ].map((s) => (
           <Card key={s.label} className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80">
             <CardContent className="p-4">
@@ -510,7 +626,7 @@ function OverviewTab({ data, monthLabel }: { data: MonthlyData; monthLabel: stri
                     <div key={r} className="flex items-center gap-3">
                       <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 w-32 shrink-0">{r}</span>
                       <div className="flex-1 h-5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                        <div className={cn('h-full rounded-full', RATING_STYLE[r]?.split(' ')[0])} style={{ width: `${(n / total) * 100}%` }} />
+                        <div className={cn('h-full rounded-full transition-all duration-500', RATING_BAR_STYLE[r] || 'bg-slate-400')} style={{ width: `${(n / total) * 100}%` }} />
                       </div>
                       <span className="text-xs font-bold text-slate-700 dark:text-slate-300 w-8 text-right">{n}</span>
                     </div>
@@ -527,12 +643,28 @@ function OverviewTab({ data, monthLabel }: { data: MonthlyData; monthLabel: stri
 
 // ─── Leaderboard Tab ────────────────────────────────────────────────────────
 
-function LeaderboardTab({ guards, minAssessments }: { guards: GuardPerf[]; minAssessments: number }) {
+function LeaderboardTab({ guards, minAssessments, month }: { guards: GuardPerf[]; minAssessments: number; month: string }) {
   if (guards.length === 0) {
     return <Card><EmptyState icon={Medal} title="No ranked guards" description="Guards appear here once assessments are submitted for the selected month." /></Card>
   }
+  const exportLeaderboard = () => {
+    downloadCsv(
+      `performance-leaderboard-${month}.csv`,
+      ['Rank', 'Guard', 'Badge ID', 'Designation', 'Eligible', 'Assessments', 'Avg Score', 'Attendance %', 'Overall', 'Rating', 'Trend'],
+      guards.map((g, i) => [
+        i + 1, g.fullName, g.badgeId, g.designation || '', g.eligible ? 'Yes' : 'No',
+        g.assessmentCount, g.assessmentAvg, g.attendancePct ?? '', g.overall, g.rating, g.improvement ?? '',
+      ])
+    )
+  }
   return (
     <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80">
+      <CardHeader className="pb-2 flex flex-row items-center justify-between">
+        <CardTitle className="text-sm font-bold">Monthly Rankings</CardTitle>
+        <Button variant="outline" size="sm" onClick={exportLeaderboard} className="h-8 text-xs gap-1.5">
+          <Download className="h-3.5 w-3.5" /> Export CSV
+        </Button>
+      </CardHeader>
       <CardContent className="p-0">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -565,7 +697,17 @@ function LeaderboardTab({ guards, minAssessments }: { guards: GuardPerf[]; minAs
                       {g.fullName}
                       {!g.eligible && <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-500 font-bold" title={`Needs ${minAssessments} assessments to rank`}>INELIGIBLE</span>}
                     </p>
-                    <p className="text-[10px] text-slate-400 font-mono">{g.badgeId}{g.designation ? ` · ${g.designation}` : ''}</p>
+                    <p className="text-[10px] text-slate-400 font-mono">
+                      {g.badgeId}
+                      {g.designation ? ` · ${g.designation}` : ''}
+                      {g.dayShiftAvg !== null || g.nightShiftAvg !== null ? (
+                        <span className="font-sans text-slate-400 ml-1.5">
+                          {g.dayShiftAvg !== null && `☀ ${g.dayShiftAvg}`}
+                          {g.dayShiftAvg !== null && g.nightShiftAvg !== null && ' · '}
+                          {g.nightShiftAvg !== null && `🌙 ${g.nightShiftAvg}`}
+                        </span>
+                      ) : null}
+                    </p>
                   </td>
                   <td className="py-3 px-2 text-center text-slate-600 dark:text-slate-400">{g.assessmentCount}</td>
                   <td className="py-3 px-2 text-center font-semibold text-slate-800 dark:text-slate-200">{g.assessmentAvg}</td>
@@ -598,7 +740,7 @@ function LeaderboardTab({ guards, minAssessments }: { guards: GuardPerf[]; minAs
 // ─── Assessments Tab ────────────────────────────────────────────────────────
 
 function AssessmentsTab({
-  assessments, loading, statusFilter, setStatusFilter, canReview, pendingReview, onReview,
+  assessments, loading, statusFilter, setStatusFilter, canReview, pendingReview, month, onReview,
 }: {
   assessments: Assessment[]
   loading: boolean
@@ -606,11 +748,31 @@ function AssessmentsTab({
   setStatusFilter: (v: string) => void
   canReview: boolean
   pendingReview: number
+  month: string
   onReview: (a: Assessment, status: 'FLAGGED' | 'REVIEWED' | 'REJECTED') => void
 }) {
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const exportAssessments = () => {
+    downloadCsv(
+      `patrol-assessments-${month}.csv`,
+      ['Date', 'Guard', 'Badge ID', 'Duty Point', 'Shift', 'Score', 'Status', 'Assessed By', 'Reviewed By', 'Comments'],
+      assessments.map((a) => [
+        format(new Date(a.assessmentDate), 'yyyy-MM-dd'),
+        a.guard.fullName,
+        a.guard.badgeId,
+        a.dutyPoint?.name || '',
+        a.shift?.name || '',
+        a.totalScore,
+        a.status,
+        a.assessedByName,
+        a.reviewedBy?.name || '',
+        a.comments || '',
+      ])
+    )
+  }
   return (
     <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80">
-      <CardHeader className="pb-2 flex flex-row items-center justify-between">
+      <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2 flex-wrap">
         <CardTitle className="text-sm font-bold flex items-center gap-2">
           Submitted Assessments
           {pendingReview > 0 && (
@@ -619,12 +781,19 @@ function AssessmentsTab({
             </span>
           )}
         </CardTitle>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
+        <div className="flex items-center gap-2">
+          {assessments.length > 0 && (
+            <Button variant="outline" size="sm" onClick={exportAssessments} className="h-8 text-xs gap-1.5">
+              <Download className="h-3.5 w-3.5" /> CSV
+            </Button>
+          )}
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="h-8 w-36 text-xs"><SelectValue /></SelectTrigger>
           <SelectContent>
             {['ALL', 'SUBMITTED', 'FLAGGED', 'REVIEWED', 'REJECTED'].map((s) => <SelectItem key={s} value={s}>{s === 'ALL' ? 'All Statuses' : s}</SelectItem>)}
           </SelectContent>
         </Select>
+        </div>
       </CardHeader>
       <CardContent className="p-0">
         {loading ? (
@@ -633,8 +802,11 @@ function AssessmentsTab({
           <EmptyState icon={ClipboardCheck} title="No assessments" description="Patrol assessments for this month will appear here." />
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-            {assessments.map((a) => (
-              <li key={a.id} className="px-4 py-3 flex items-start gap-3">
+            {assessments.map((a) => {
+              const expanded = expandedId === a.id
+              return (
+              <li key={a.id} className="px-4 py-3">
+                <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="text-sm font-bold text-slate-900 dark:text-white">{a.guard.fullName}</p>
@@ -651,8 +823,18 @@ function AssessmentsTab({
                     <span>by {a.assessedByName}</span>
                     {a.reviewedBy && <span>· reviewed by {a.reviewedBy.name}</span>}
                   </p>
-                  {a.comments && <p className="text-xs text-slate-500 mt-1 italic line-clamp-1">“{a.comments}”</p>}
+                  {a.comments && <p className={cn('text-xs text-slate-500 mt-1 italic', !expanded && 'line-clamp-1')}>“{a.comments}”</p>}
                   {a.reviewNotes && <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5">Review: {a.reviewNotes}</p>}
+                  {a.scores && (
+                    <button
+                      type="button"
+                      onClick={() => setExpandedId(expanded ? null : a.id)}
+                      className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                    >
+                      <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', expanded && 'rotate-180')} />
+                      {expanded ? 'Hide criterion breakdown' : 'View criterion breakdown'}
+                    </button>
+                  )}
                 </div>
                 <div className="text-right shrink-0">
                   <p className="text-lg font-black text-slate-900 dark:text-white">{a.totalScore}</p>
@@ -664,8 +846,26 @@ function AssessmentsTab({
                     </div>
                   )}
                 </div>
+                </div>
+                {expanded && a.scores && (
+                  <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-3 gap-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 p-2.5 border border-slate-200/70 dark:border-slate-700/60">
+                    {ASSESSMENT_CRITERIA.map((c) => {
+                      const r = a.scores[c.key]
+                      const pts = typeof r === 'number' ? ratingToPoints(r, c.weight) : null
+                      return (
+                        <div key={c.key} className="flex items-center justify-between gap-2 text-[11px] px-1.5 py-1 rounded bg-white/80 dark:bg-slate-900/60">
+                          <span className="text-slate-600 dark:text-slate-400 truncate">{c.label}</span>
+                          <span className="font-bold text-slate-800 dark:text-slate-200 shrink-0">
+                            {typeof r === 'number' ? `${r}/5 (+${pts})` : '—'}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
               </li>
-            ))}
+              )
+            })}
           </ul>
         )}
       </CardContent>
@@ -676,7 +876,7 @@ function AssessmentsTab({
 // ─── Recognition Tab ────────────────────────────────────────────────────────
 
 function RecognitionTab({
-  data, monthLabel, canReview, awardGuardId, setAwardGuardId, awardSaving, onApprove,
+  data, monthLabel, canReview, awardGuardId, setAwardGuardId, awardSaving, onApprove, onPrintCert,
 }: {
   data: MonthlyData
   monthLabel: string
@@ -685,6 +885,7 @@ function RecognitionTab({
   setAwardGuardId: (fn: (prev: Record<string, string>) => Record<string, string>) => void
   awardSaving: string | null
   onApprove: (category: string) => void
+  onPrintCert: (award: MonthlyData['awards'][number], catLabel: string) => void
 }) {
   const awardFor = (cat: string) => data.awards.find((a) => a.category === cat)
 
@@ -714,11 +915,16 @@ function RecognitionTab({
                   <p className="text-[11px] text-slate-500">{cat.desc}</p>
 
                   {award ? (
-                    <p className="text-sm mt-2 font-semibold text-emerald-700 dark:text-emerald-300">
-                      🏆 {award.guard.fullName} <span className="text-xs font-mono text-slate-400">({award.guard.badgeId})</span>
-                      {award.score !== null && <span className="text-xs text-slate-500"> — {award.score}</span>}
-                      {award.approvedBy && <span className="text-[10px] text-slate-400 font-normal"> · approved by {award.approvedBy.name}</span>}
-                    </p>
+                    <div className="mt-2 flex items-center justify-between gap-2 flex-wrap">
+                      <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+                        🏆 {award.guard.fullName} <span className="text-xs font-mono text-slate-400">({award.guard.badgeId})</span>
+                        {award.score !== null && <span className="text-xs text-slate-500"> — {award.score}</span>}
+                        {award.approvedBy && <span className="text-[10px] text-slate-400 font-normal"> · approved by {award.approvedBy.name}</span>}
+                      </p>
+                      <Button variant="outline" size="sm" onClick={() => onPrintCert(award, cat.label)} className="h-7 text-[11px] gap-1">
+                        <Printer className="h-3 w-3" /> Certificate
+                      </Button>
+                    </div>
                   ) : rec ? (
                     <p className="text-sm mt-2 text-slate-700 dark:text-slate-300">
                       Recommended: <span className="font-bold">{rec.fullName}</span>{' '}

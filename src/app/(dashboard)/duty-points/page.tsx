@@ -40,7 +40,9 @@ import {
   Landmark,
   Home,
   Warehouse,
-  Building2
+  Building2,
+  QrCode,
+  Printer,
 } from 'lucide-react'
 import { useSession } from 'next-auth/react'
 import { PageHeader } from '@/components/ui/page-header'
@@ -117,6 +119,7 @@ export default function DutyPointsPage() {
   const [showAddModal, setShowAddModal] = useState(false)
   const [editingPoint, setEditingPoint] = useState<DutyPoint | null>(null)
   const [deactivatingPoint, setDeactivatingPoint] = useState<DutyPoint | null>(null)
+  const [qrPoint, setQrPoint] = useState<DutyPoint | null>(null)
   const [formSubmitting, setFormSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
 
@@ -546,6 +549,15 @@ export default function DutyPointsPage() {
                           <div className="flex items-center justify-end gap-1">
                             <Button
                               variant="ghost"
+                              size="icon"
+                              onClick={() => setQrPoint(dp)}
+                              className="h-8 w-8 text-slate-400 hover:text-emerald-600"
+                              title="Print Post QR Sticker"
+                            >
+                              <QrCode className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
                               size="sm"
                               onClick={() => handleOpenEdit(dp)}
                               className="h-8 px-2 text-xs text-slate-600 dark:text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 gap-1"
@@ -758,6 +770,48 @@ export default function DutyPointsPage() {
               {formSubmitting ? 'Deactivating...' : 'Confirm Deactivate'}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Post QR Checkpoint Sticker Dialog */}
+      <Dialog open={!!qrPoint} onOpenChange={(v) => !v && setQrPoint(null)}>
+        <DialogContent className="sm:max-w-sm bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 print:border-0 print:shadow-none">
+          {qrPoint && (() => {
+            const origin = typeof window !== 'undefined' ? window.location.origin : ''
+            const checkpointUrl = `${origin}/patrol-assessment?post=${qrPoint.id}`
+            const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${encodeURIComponent(checkpointUrl)}`
+            return (
+              <>
+                <div className="border-2 border-slate-800 dark:border-slate-600 rounded-2xl p-6 text-center bg-white text-slate-900">
+                  <div className="flex items-center justify-center gap-2 mb-2">
+                    <img src="/pcc.png" alt="PCC" className="h-7 w-7 object-contain" />
+                    <span className="text-xs font-extrabold tracking-widest uppercase text-slate-700">PCC SECOPS</span>
+                  </div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 mb-3">
+                    Patrol Checkpoint QR
+                  </p>
+                  <img
+                    src={qrSrc}
+                    alt={`QR code for ${qrPoint.name}`}
+                    className="w-48 h-48 mx-auto rounded-lg border border-slate-200"
+                  />
+                  <h3 className="text-lg font-bold text-slate-900 mt-3">{qrPoint.name}</h3>
+                  {qrPoint.zone?.name && (
+                    <p className="text-xs text-slate-500">{qrPoint.zone.name}</p>
+                  )}
+                  <p className="text-[10px] font-mono text-slate-400 mt-2">ID: {qrPoint.id}</p>
+                </div>
+                <DialogFooter className="print:hidden pt-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setQrPoint(null)}>
+                    Close
+                  </Button>
+                  <Button type="button" size="sm" onClick={() => window.print()} className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5">
+                    <Printer className="h-3.5 w-3.5" /> Print Sticker
+                  </Button>
+                </DialogFooter>
+              </>
+            )
+          })()}
         </DialogContent>
       </Dialog>
     </div>

@@ -36,7 +36,9 @@ import {
   RefreshCw,
   ShieldOff,
   Loader2,
-  Upload
+  Upload,
+  ClipboardCheck,
+  Trophy,
 } from 'lucide-react'
 import { useSession } from 'next-auth/react'
 import { PageHeader } from '@/components/ui/page-header'
@@ -88,6 +90,23 @@ interface LeaveRecord {
   status: string
 }
 
+interface GuardAssessmentItem {
+  id: string
+  assessmentDate: string
+  totalScore: number
+  status: string
+  assessedByName: string
+  dutyPoint: { name: string } | null
+  shift: { name: string } | null
+}
+
+interface GuardAwardItem {
+  id: string
+  month: string
+  category: string
+  score: number | null
+}
+
 function formatLate(mins: number) {
   if (mins < 60) return `${mins}m`
   const h = Math.floor(mins / 60)
@@ -117,6 +136,8 @@ export default function GuardDetailPage() {
   const [dutyPoints, setDutyPoints] = useState<DutyPoint[]>([])
   const [attendanceHistory, setAttendanceHistory] = useState<AttendanceRecord[]>([])
   const [leaveRecords, setLeaveRecords] = useState<LeaveRecord[]>([])
+  const [assessments, setAssessments] = useState<GuardAssessmentItem[]>([])
+  const [awards, setAwards] = useState<GuardAwardItem[]>([])
   const [loading, setLoading] = useState(true)
   const [showEditModal, setShowEditModal] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
@@ -146,6 +167,7 @@ export default function GuardDetailPage() {
       fetchDutyPoints()
       fetchAttendanceHistory()
       fetchLeaveRecords()
+      fetchPerformance()
     }
   }, [params.id])
 
@@ -196,6 +218,25 @@ export default function GuardDetailPage() {
       }
     } catch (error) {
       console.error('Error fetching leave records:', error)
+    }
+  }
+
+  const fetchPerformance = async () => {
+    try {
+      const [aRes, wRes] = await Promise.all([
+        fetch(`/api/performance/assessments?guardId=${params.id}`),
+        fetch(`/api/performance/awards?guardId=${params.id}`),
+      ])
+      if (aRes.ok) {
+        const list = await aRes.json()
+        setAssessments(Array.isArray(list) ? list : [])
+      }
+      if (wRes.ok) {
+        const list = await wRes.json()
+        setAwards(Array.isArray(list) ? list : [])
+      }
+    } catch (error) {
+      console.error('Error fetching performance:', error)
     }
   }
 
@@ -656,6 +697,65 @@ export default function GuardDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Performance & Recognition */}
+      <Card className="border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm shadow-sm">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 flex-wrap">
+          <CardTitle className="text-base flex items-center gap-2">
+            <ClipboardCheck className="h-4 w-4 text-emerald-600" />
+            Performance &amp; Recognition
+          </CardTitle>
+          {assessments.length > 0 && (() => {
+            const valid = assessments.filter((a) => a.status !== 'REJECTED')
+            const avg = valid.length > 0 ? Math.round(valid.reduce((s, a) => s + a.totalScore, 0) / valid.length) : null
+            return avg !== null ? (
+              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                Avg Score: {avg}/100 ({valid.length})
+              </span>
+            ) : null
+          })()}
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {awards.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {awards.map((aw) => (
+                <div key={aw.id} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                  <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                  <span>{aw.category.replace(/_/g, ' ')}</span>
+                  <span className="text-[10px] opacity-75">({aw.month})</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {assessments.length === 0 ? (
+            <div className="text-center py-6 text-slate-400">
+              <ClipboardCheck className="h-8 w-8 mx-auto mb-2 opacity-30" />
+              <p className="text-sm">No patrol assessments recorded yet</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto">
+              {assessments.slice(0, 12).map((a) => (
+                <div key={a.id} className="flex items-center justify-between p-3 border border-slate-200 dark:border-slate-700 rounded-lg">
+                  <div className="min-w-0 pr-2">
+                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">
+                      {a.dutyPoint?.name || 'Duty Post'}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {new Date(a.assessmentDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      {a.shift ? ` · ${a.shift.name}` : ''} · by {a.assessedByName}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-base font-black text-slate-900 dark:text-white">{a.totalScore}</p>
+                    <p className="text-[9px] font-bold uppercase text-slate-400">{a.status}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Edit Modal */}
       <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
