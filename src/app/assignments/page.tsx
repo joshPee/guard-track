@@ -273,6 +273,23 @@ export default function AssignmentsPortalPage() {
           })
         }
       }
+      // Public status overlay — works without a session so AWOL/absent
+      // badges show on the public roster for any date, not just today.
+      const statusRes = await fetch(`/api/duty-status?date=${selectedDate}&shiftId=${selectedShift}`, { cache: 'no-store' })
+      if (statusRes.ok) {
+        const statusData = await statusRes.json()
+        if (Array.isArray(statusData)) {
+          statusData.forEach((r: any) => {
+            if (r.guardId && !nextAttMap[r.guardId]) {
+              nextAttMap[r.guardId] = {
+                inTime: r.signInTime || null,
+                status: r.status || null,
+                minutesLate: r.minutesLate || 0,
+              }
+            }
+          })
+        }
+      }
       if (selectedDate === todayStr) {
         const kioskRes = await fetch(`/api/check-in?shift=${selectedShift}`, { cache: 'no-store' })
         if (kioskRes.ok) {
