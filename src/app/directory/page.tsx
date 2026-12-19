@@ -367,26 +367,43 @@ export default function GuardDirectoryPage() {
     const dayEnd = new Date(selectedDate)
     dayEnd.setHours(23, 59, 59, 999)
 
-    fetch('/api/leave?status=APPROVED')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (cancelled || !data?.records) return
+    Promise.all([
+      fetch('/api/leave?status=APPROVED')
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      selectedShift
+        ? fetch(`/api/attendance?date=${selectedDate}&shiftId=${selectedShift}`)
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)
+        : Promise.resolve(null),
+    ])
+      .then(([data, records]) => {
+        if (cancelled) return
         const map: Record<string, { type: string; reason: string | null }> = {}
-        data.records.forEach((r: any) => {
-          const s = new Date(r.startDate)
-          const e = new Date(r.endDate)
-          e.setHours(23, 59, 59, 999)
-          if (s <= dayEnd && e >= dayStart && !map[r.guardId]) {
-            map[r.guardId] = { type: r.type, reason: r.reason }
-          }
-        })
+        if (data?.records) {
+          data.records.forEach((r: any) => {
+            const s = new Date(r.startDate)
+            const e = new Date(r.endDate)
+            e.setHours(23, 59, 59, 999)
+            if (s <= dayEnd && e >= dayStart && !map[r.guardId]) {
+              map[r.guardId] = { type: r.type, reason: r.reason }
+            }
+          })
+        }
+        // AWOL attendance records override — "excused without permission" is not an approved excuse
+        if (Array.isArray(records)) {
+          records.forEach((r: any) => {
+            if (r.status === 'AWOL' && r.guardId) {
+              map[r.guardId] = { type: 'AWOL', reason: r.remarks || 'Without permission' }
+            }
+          })
+        }
         setExcusedMap(map)
       })
-      .catch(() => { })
     return () => {
       cancelled = true
     }
-  }, [selectedDate])
+  }, [selectedDate, selectedShift])
 
   // Helper map: Guard ID -> Current Assigned Duty Point
   const assignmentMap = useMemo(() => {
@@ -669,6 +686,7 @@ export default function GuardDirectoryPage() {
       const EXCUSE_LABELS: Record<string, string> = {
         SICK: 'Sick / Ill',
         PERMISSION: 'Permission Granted',
+        NO_PERMISSION: 'Without Permission',
         OTHER: 'Other',
       }
 
@@ -676,6 +694,11 @@ export default function GuardDirectoryPage() {
       const excusedEntries = Array.from(modifiedGuards)
         .map((guardId) => ({ guardId, val: assignmentsDraft[guardId] || '' }))
         .filter((e) => e.val.startsWith('excused:'))
+
+      // "Excused without permission" is not a real excuse — mark the guard AWOL
+      // in attendance instead of creating an approved leave record.
+      const awolEntries = excusedEntries.filter((e) => e.val === 'excused:NO_PERMISSION')
+      const leaveExcusedEntries = excusedEntries.filter((e) => e.val !== 'excused:NO_PERMISSION')
 
       // Construct batch array for only modified guards.
       // Excused guards KEEP their current post assignment so the duty point
@@ -703,7 +726,7 @@ export default function GuardDirectoryPage() {
 
       // Create approved EXCUSED leave records for excused guards
       let excusedCount = 0
-      for (const e of excusedEntries) {
+      for (const e of leaveExcusedEntries) {
         const reasonKey = e.val.split(':')[1] || 'OTHER'
         const leaveRes = await fetch('/api/leave', {
           method: 'POST',
@@ -720,15 +743,37 @@ export default function GuardDirectoryPage() {
         if (leaveRes.ok) excusedCount++
       }
 
+      // Mark AWOL attendance records for "excused without permission" guards
+      let awolCount = 0
+      for (const e of awolEntries) {
+        const dutyPointId = assignmentMap.get(e.guardId)?.dutyPointId || dutyPoints[0]?.id
+        if (!dutyPointId) continue
+        const attRes = await fetch('/api/attendance', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            guardId: e.guardId,
+            shiftId: selectedShift,
+            dutyPointId,
+            shiftDate: selectedDate,
+            status: 'AWOL',
+            remarks: 'Excused without permission',
+          }),
+        })
+        if (attRes.ok) awolCount++
+      }
+
       // Reflect excuses immediately without waiting for the leave refetch
       if (excusedEntries.length > 0) {
         setExcusedMap((prev) => {
           const next = { ...prev }
           for (const e of excusedEntries) {
-            next[e.guardId] = {
-              type: 'EXCUSED',
-              reason: EXCUSE_LABELS[e.val.split(':')[1] || 'OTHER'] || 'Excused',
-            }
+            next[e.guardId] = e.val === 'excused:NO_PERMISSION'
+              ? { type: 'AWOL', reason: 'Without permission' }
+              : {
+                  type: 'EXCUSED',
+                  reason: EXCUSE_LABELS[e.val.split(':')[1] || 'OTHER'] || 'Excused',
+                }
           }
           return next
         })
@@ -738,7 +783,7 @@ export default function GuardDirectoryPage() {
       setAssignMode(false)
       setModifiedGuards(new Set())
       toast.success(
-        `Saved ${batchPayload.length} updates${excusedCount ? ` including ${excusedCount} excuse${excusedCount !== 1 ? 's' : ''}` : ''}!`,
+        `Saved ${batchPayload.length} updates${excusedCount ? ` including ${excusedCount} excuse${excusedCount !== 1 ? 's' : ''}` : ''}${awolCount ? ` and ${awolCount} AWOL` : ''}!`,
         'Roster Saved'
       )
     } catch (error) {
@@ -747,7 +792,7 @@ export default function GuardDirectoryPage() {
     } finally {
       setSaving(false)
     }
-  }, [modifiedGuards, assignmentsDraft, selectedShift, selectedDate, fetchDailyAssignments, assignmentMap])
+  }, [modifiedGuards, assignmentsDraft, selectedShift, selectedDate, fetchDailyAssignments, assignmentMap, dutyPoints])
 
   // KPI Statistics
   const stats = useMemo(() => {
@@ -1948,6 +1993,7 @@ export default function GuardDirectoryPage() {
                                   <SelectItem value="unassigned">-- Unassigned --</SelectItem>
                                   <SelectItem value="excused:SICK" className="text-xs text-violet-600 dark:text-violet-400">🤒 Excused — Sick / Ill</SelectItem>
                                   <SelectItem value="excused:PERMISSION" className="text-xs text-violet-600 dark:text-violet-400">📋 Excused — Permission</SelectItem>
+                                  <SelectItem value="excused:NO_PERMISSION" className="text-xs text-red-600 dark:text-red-400">⛔ Excused — Without Permission (AWOL)</SelectItem>
                                   <SelectItem value="excused:OTHER" className="text-xs text-violet-600 dark:text-violet-400">❗ Excused — Other</SelectItem>
                                   {sortedDutyPoints.map((dp) => (
                                     <SelectItem key={dp.id} value={dp.id} className="text-xs">
@@ -2007,21 +2053,39 @@ export default function GuardDirectoryPage() {
                                 )
                               })()}
                               {excusedMap[guard.id] && (
-                                <span
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-semibold text-[11px]"
-                                  title={excusedMap[guard.id].reason || 'Approved excuse'}
-                                >
-                                  {excusedMap[guard.id].type === 'EXCUSED' ? '🤒' : '🏥'} Excused
-                                </span>
+                                excusedMap[guard.id].type === 'AWOL' ? (
+                                  <span
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 font-semibold text-[11px]"
+                                    title={excusedMap[guard.id].reason || 'Absent without permission'}
+                                  >
+                                    ⛔ AWOL
+                                  </span>
+                                ) : (
+                                  <span
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-semibold text-[11px]"
+                                    title={excusedMap[guard.id].reason || 'Approved excuse'}
+                                  >
+                                    {excusedMap[guard.id].type === 'EXCUSED' ? '🤒' : '🏥'} Excused
+                                  </span>
+                                )
                               )}
                             </div>
                           ) : excusedMap[guard.id] ? (
-                            <span
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-semibold text-[11px]"
-                              title={excusedMap[guard.id].reason || 'Approved excuse'}
-                            >
-                              {excusedMap[guard.id].type === 'EXCUSED' ? '🤒' : '🏥'} Excused
-                            </span>
+                            excusedMap[guard.id].type === 'AWOL' ? (
+                              <span
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 font-semibold text-[11px]"
+                                title={excusedMap[guard.id].reason || 'Absent without permission'}
+                              >
+                                ⛔ AWOL
+                              </span>
+                            ) : (
+                              <span
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 font-semibold text-[11px]"
+                                title={excusedMap[guard.id].reason || 'Approved excuse'}
+                              >
+                                {excusedMap[guard.id].type === 'EXCUSED' ? '🤒' : '🏥'} Excused
+                              </span>
+                            )
                           ) : (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 text-[11px] font-medium border border-dashed border-slate-300 dark:border-slate-700">
                               Unassigned
@@ -2053,10 +2117,13 @@ export default function GuardDirectoryPage() {
                             )}
                             {excusedMap[guard.id] && (
                               <span
-                                className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 border border-violet-200/60 dark:border-violet-800/60"
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${excusedMap[guard.id].type === 'AWOL'
+                                  ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300 border-red-200/60 dark:border-red-800/60'
+                                  : 'bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 border-violet-200/60 dark:border-violet-800/60'
+                                  }`}
                                 title={excusedMap[guard.id].reason || 'Approved excuse'}
                               >
-                                Excused
+                                {excusedMap[guard.id].type === 'AWOL' ? 'AWOL' : 'Excused'}
                               </span>
                             )}
                           </div>
@@ -2131,6 +2198,7 @@ export default function GuardDirectoryPage() {
                         <SelectItem value="unassigned">-- Unassigned --</SelectItem>
                         <SelectItem value="excused:SICK" className="text-xs text-violet-600 dark:text-violet-400">🤒 Excused — Sick / Ill</SelectItem>
                         <SelectItem value="excused:PERMISSION" className="text-xs text-violet-600 dark:text-violet-400">📋 Excused — Permission</SelectItem>
+                        <SelectItem value="excused:NO_PERMISSION" className="text-xs text-red-600 dark:text-red-400">⛔ Excused — Without Permission (AWOL)</SelectItem>
                         <SelectItem value="excused:OTHER" className="text-xs text-violet-600 dark:text-violet-400">❗ Excused — Other</SelectItem>
                         {sortedDutyPoints.map((dp) => (
                           <SelectItem key={dp.id} value={dp.id} className="text-xs">
@@ -2168,10 +2236,10 @@ export default function GuardDirectoryPage() {
                   )}
                   {excuse && (
                     <span
-                      className="text-[10px] font-bold text-violet-600 dark:text-violet-400 block text-center truncate"
+                      className={`text-[10px] font-bold block text-center truncate ${excuse.type === 'AWOL' ? 'text-red-600 dark:text-red-400' : 'text-violet-600 dark:text-violet-400'}`}
                       title={excuse.reason || 'Approved excuse'}
                     >
-                      🏥 Excused{excuse.reason ? ` — ${excuse.reason}` : ''}
+                      {excuse.type === 'AWOL' ? '⛔' : '🏥'} {excuse.type === 'AWOL' ? 'AWOL' : 'Excused'}{excuse.reason ? ` — ${excuse.reason}` : ''}
                     </span>
                   )}
                 </div>
@@ -2183,8 +2251,8 @@ export default function GuardDirectoryPage() {
                   guard={guard}
                   dutyPointName={assignedInfo?.dutyPointName}
                   defaultDutyPointName={guard.defaultDutyPoint?.name}
-                  excused={!!excuse}
-                  excuseReason={excuse?.reason}
+                  excused={!!excuse && excuse.type !== 'AWOL'}
+                  excuseReason={excuse?.type === 'AWOL' ? undefined : excuse?.reason}
                   activeShiftContext={assignMode ? (isDayShift ? 'DAY' : 'NIGHT') : null}
                   topSlot={assignTopSlot}
                   selectable
@@ -2459,9 +2527,9 @@ export default function GuardDirectoryPage() {
                       </div>
                       {excusedMap[selectedGuardForDetail.id] && (
                         <div className="flex justify-between">
-                          <span className="text-slate-500 dark:text-slate-400">Excuse Status:</span>
-                          <span className="font-semibold text-violet-700 dark:text-violet-300">
-                            Excused{excusedMap[selectedGuardForDetail.id].reason ? ` — ${excusedMap[selectedGuardForDetail.id].reason}` : ''}
+                          <span className="text-slate-500 dark:text-slate-400">{excusedMap[selectedGuardForDetail.id].type === 'AWOL' ? 'AWOL Status:' : 'Excuse Status:'}</span>
+                          <span className={`font-semibold ${excusedMap[selectedGuardForDetail.id].type === 'AWOL' ? 'text-red-700 dark:text-red-300' : 'text-violet-700 dark:text-violet-300'}`}>
+                            {excusedMap[selectedGuardForDetail.id].type === 'AWOL' ? 'AWOL' : 'Excused'}{excusedMap[selectedGuardForDetail.id].reason ? ` — ${excusedMap[selectedGuardForDetail.id].reason}` : ''}
                           </span>
                         </div>
                       )}
