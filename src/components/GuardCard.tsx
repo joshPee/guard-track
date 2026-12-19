@@ -15,6 +15,7 @@ import {
   Info,
   ShieldCheck,
   IdCard,
+  UserX,
 } from 'lucide-react'
 
 export interface GuardCardGuard {
@@ -86,7 +87,7 @@ export function GuardCard({
     lowerDuty.includes('outside deployment') ||
     lowerDuty.includes('outside')
 
-  const isAssignedCampus = !!dutyPointName && !excused && !isOffDuty && !isOutside
+  const isAssignedCampus = !!dutyPointName && !excused && !isOffDuty && !isOutside && attendanceStatus?.status !== 'AWOL'
   const isAwol = attendanceStatus?.status === 'AWOL'
 
   const avatarRingClass = excused
@@ -126,6 +127,25 @@ export function GuardCard({
       return (
         <div className="px-3.5 py-2.5 bg-emerald-50/60 dark:bg-emerald-950/25 border-l-4 border-l-emerald-600 border-b border-emerald-100/80 dark:border-emerald-900/40">
           {topSlot}
+        </div>
+      )
+    }
+
+    if (isAwol) {
+      return (
+        <div
+          title="Absent without permission"
+          className="px-3.5 py-2.5 bg-red-50/90 dark:bg-red-950/40 border-l-4 border-l-red-600 border-b border-red-100/80 dark:border-red-900/40 flex items-center justify-between gap-2"
+        >
+          <div className="flex items-center gap-1.5 min-w-0">
+            <UserX className="h-3.5 w-3.5 text-red-600 dark:text-red-400 shrink-0" />
+            <span className="font-semibold text-xs sm:text-[13px] text-red-900 dark:text-red-200 truncate">
+              Absent Without Permission
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-700 text-white text-[10px] font-semibold shrink-0">
+            AWOL
+          </span>
         </div>
       )
     }

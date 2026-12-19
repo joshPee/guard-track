@@ -123,6 +123,41 @@ export async function GET(req: Request) {
             }
           }
         }
+
+        // Inject guards marked AWOL (absent without permission) for this
+        // shift/date who have NO assignment, so they still appear on the
+        // public roster with a red AWOL badge instead of disappearing.
+        if (includeExcused && shiftId) {
+          const presentIds = new Set(
+            (assignments as any[]).map((a) => a.guard?.id || a.guardId).filter(Boolean)
+          )
+          const awolRows = await prisma.attendanceRecord.findMany({
+            where: {
+              shiftId,
+              status: 'AWOL',
+              shiftDate: { gte: dayStart, lte: dayEnd },
+            },
+            select: { guardId: true },
+          })
+          const awolIds = awolRows.map((r) => r.guardId).filter((id) => !presentIds.has(id))
+          if (awolIds.length > 0) {
+            const awolGuards = await prisma.guard.findMany({
+              where: { id: { in: awolIds }, status: 'ACTIVE' },
+            })
+            for (const g of awolGuards) {
+              ;(assignments as any[]).push({
+                id: `awol-${g.id}`,
+                guardId: g.id,
+                guard: g,
+                dutyPoint: { id: 'awol', name: 'AWOL' },
+                dutyPointId: 'awol',
+                shift: { id: shiftId, name: '' },
+                date: new Date(date),
+                excused: false,
+              })
+            }
+          }
+        }
       }
     }
 
