@@ -144,7 +144,7 @@ export function GuardCard({
             </span>
           </div>
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-700 text-white text-[10px] font-semibold shrink-0">
-            AWOL
+            Absent Without Permission
           </span>
         </div>
       )
@@ -387,7 +387,7 @@ export function GuardCard({
                   title="Absent without permission"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                  AWOL
+                  Absent Without Permission
                 </span>
               ) : attendanceStatus && !isOffDuty && !excused && !isOutside && (
                 attendanceStatus.inTime ? (
