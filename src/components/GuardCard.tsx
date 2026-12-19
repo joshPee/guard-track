@@ -88,7 +88,10 @@ export function GuardCard({
     lowerDuty.includes('outside')
 
   const isAssignedCampus = !!dutyPointName && !excused && !isOffDuty && !isOutside && attendanceStatus?.status !== 'AWOL'
-  const isAwol = attendanceStatus?.status === 'AWOL'
+  const isAwol =
+    attendanceStatus?.status === 'AWOL' ||
+    lowerDuty === 'awol' ||
+    lowerDuty.includes('without permission')
 
   const avatarRingClass = excused
     ? 'ring-2 ring-violet-500/80 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'

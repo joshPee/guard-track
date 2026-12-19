@@ -149,7 +149,7 @@ export async function GET(req: Request) {
                 id: `awol-${g.id}`,
                 guardId: g.id,
                 guard: g,
-                dutyPoint: { id: 'awol', name: 'AWOL' },
+                dutyPoint: { id: 'awol', name: 'Absent Without Permission' },
                 dutyPointId: 'awol',
                 shift: { id: shiftId, name: '' },
                 date: new Date(date),
