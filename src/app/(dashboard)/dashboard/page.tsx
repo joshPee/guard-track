@@ -138,13 +138,13 @@ async function getDashboardStats() {
 
     const present = records.filter((r) => r.status === 'PRESENT').length
     const late = records.filter((r) => r.status === 'LATE').length
-    const absent = records.filter((r) => r.status === 'ABSENT').length
+    const absent = records.filter((r) => r.status === 'ABSENT' || r.status === 'AWOL').length
     const notSignedIn = Math.max(0, totalGuards - records.length)
 
     // Yesterday's counts for delta comparisons
     const yPresent = yesterdayRecords.filter((r) => r.status === 'PRESENT').length
     const yLate = yesterdayRecords.filter((r) => r.status === 'LATE').length
-    const yAbsent = yesterdayRecords.filter((r) => r.status === 'ABSENT').length
+    const yAbsent = yesterdayRecords.filter((r) => r.status === 'ABSENT' || r.status === 'AWOL').length
     const yNotSignedIn = Math.max(0, totalGuards - yesterdayRecords.length)
 
     // Process sparkline data for last 7 days
@@ -164,7 +164,7 @@ async function getDashboardStats() {
 
     const sparklineAbsent = last7Days.map((date) => {
       const dayRecords = sparklineData.filter(
-        (r) => new Date(r.shiftDate).toDateString() === date.toDateString() && r.status === 'ABSENT'
+        (r) => new Date(r.shiftDate).toDateString() === date.toDateString() && (r.status === 'ABSENT' || r.status === 'AWOL')
       )
       return dayRecords.reduce((sum, r) => sum + r._count.status, 0)
     })

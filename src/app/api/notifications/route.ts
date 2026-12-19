@@ -141,7 +141,7 @@ export async function GET() {
         const countFor = (s: string) => todayAttendance.find((r) => r.status === s)?._count._all || 0
         const totalActive = await prisma.guard.count({ where: { status: 'ACTIVE' } })
         const present = countFor('PRESENT') + countFor('LATE')
-        const absent = countFor('ABSENT')
+        const absent = countFor('ABSENT') + countFor('AWOL')
         const late = countFor('LATE')
         const attendanceRate = totalActive > 0 ? (present / totalActive) * 100 : 0
         const absentRate = totalActive > 0 ? (absent / totalActive) * 100 : 0

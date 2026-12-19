@@ -48,6 +48,7 @@ const STATUS_COLORS: Record<string, string> = {
   PRESENT: 'bg-emerald-500',
   LATE: 'bg-amber-400',
   ABSENT: 'bg-rose-500',
+  AWOL: 'bg-red-600',
   OFF: 'bg-slate-400',
   LEAVE: 'bg-blue-400',
   EXCUSED: 'bg-purple-400',
@@ -57,6 +58,7 @@ const STATUS_TEXT: Record<string, string> = {
   PRESENT: 'P',
   LATE: 'L',
   ABSENT: 'A',
+  AWOL: 'U',
   OFF: 'O',
   LEAVE: 'LV',
   EXCUSED: 'E',
@@ -66,6 +68,7 @@ const STATUS_BADGE: Record<string, string> = {
   PRESENT: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
   LATE: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
   ABSENT: 'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300',
+  AWOL: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
   OFF: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
   LEAVE: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
   EXCUSED: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300',
@@ -631,6 +634,7 @@ function DailyReport({
   const present = data.filter(r => r.status === 'PRESENT').length
   const late = data.filter(r => r.status === 'LATE').length
   const absent = data.filter(r => r.status === 'ABSENT').length
+  const awol = data.filter(r => r.status === 'AWOL').length
   const off = data.filter(r => r.status === 'OFF').length
   const leave = data.filter(r => r.status === 'LEAVE' || r.status === 'EXCUSED').length
 
@@ -640,6 +644,7 @@ function DailyReport({
     { key: 'PRESENT', label: 'Present', count: present,                                                                  cls: 'bg-emerald-600' },
     { key: 'LATE',    label: 'Late',    count: late,                                                                     cls: 'bg-amber-600' },
     { key: 'ABSENT',  label: 'Absent',  count: absent,                                                                   cls: 'bg-rose-600' },
+    { key: 'AWOL',    label: 'AWOL',    count: awol,                                                                     cls: 'bg-red-700' },
     { key: 'OFF',     label: 'Off',     count: off,                                                                      cls: 'bg-slate-500' },
     { key: 'LEAVE',   label: 'Leave',   count: data.filter(r => r.status === 'LEAVE').length,                            cls: 'bg-blue-600' },
     { key: 'EXCUSED', label: 'Excused', count: data.filter(r => r.status === 'EXCUSED').length,                          cls: 'bg-purple-600' },
@@ -955,7 +960,7 @@ function WeeklyReport({
         <div className="flex items-center gap-1.5 flex-wrap">
           {Object.entries(STATUS_BADGE).map(([s, cls]) => (
             <span key={s} className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${cls}`}>
-              {s === 'PRESENT' ? 'P=Present' : s === 'LATE' ? 'L=Late' : s === 'ABSENT' ? 'A=Absent' : s === 'OFF' ? 'O=Off' : s === 'LEAVE' ? 'LV=Leave' : 'E=Excused'}
+              {s === 'PRESENT' ? 'P=Present' : s === 'LATE' ? 'L=Late' : s === 'ABSENT' ? 'A=Absent' : s === 'AWOL' ? 'U=AWOL' : s === 'OFF' ? 'O=Off' : s === 'LEAVE' ? 'LV=Leave' : 'E=Excused'}
             </span>
           ))}
         </div>

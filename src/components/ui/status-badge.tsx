@@ -44,6 +44,10 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
       return 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950 dark:text-rose-400 dark:border-rose-800'
     }
 
+    if (statusLower === 'awol') {
+      return 'bg-red-100 text-red-800 border-red-300 dark:bg-red-950 dark:text-red-300 dark:border-red-800'
+    }
+
     return 'bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
   }
 

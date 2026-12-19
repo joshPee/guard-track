@@ -57,7 +57,7 @@ export function GuardPerformanceHighlights() {
             const stats = guardStats.get(guardId)!
             if (record.status === 'PRESENT') stats.present++
             else if (record.status === 'LATE') stats.late++
-            else if (record.status === 'ABSENT') stats.absent++
+            else if (record.status === 'ABSENT' || record.status === 'AWOL') stats.absent++
           })
 
           // Calculate attendance rate and sort

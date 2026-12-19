@@ -87,10 +87,13 @@ export function GuardCard({
     lowerDuty.includes('outside')
 
   const isAssignedCampus = !!dutyPointName && !excused && !isOffDuty && !isOutside
+  const isAwol = attendanceStatus?.status === 'AWOL'
 
   const avatarRingClass = excused
     ? 'ring-2 ring-violet-500/80 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
-    : isOffDuty
+    : isAwol
+      ? 'ring-2 ring-red-600 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
+      : isOffDuty
       ? 'ring-2 ring-slate-300 dark:ring-slate-600 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
       : isOutside
         ? 'ring-2 ring-sky-500/80 ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
@@ -358,7 +361,15 @@ export function GuardCard({
                 </span>
               )}
 
-              {attendanceStatus && !isOffDuty && !excused && !isOutside && (
+              {isAwol ? (
+                <span
+                  className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600 text-white shadow-sm"
+                  title="Absent without permission"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                  AWOL
+                </span>
+              ) : attendanceStatus && !isOffDuty && !excused && !isOutside && (
                 attendanceStatus.inTime ? (
                   <span
                     className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${attendanceStatus.status === 'LATE'

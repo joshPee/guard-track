@@ -97,7 +97,7 @@ export function ReportInsights({ tab, data }: ReportInsightsProps) {
         const s = day.status
         if (s === 'PRESENT') agg.present++
         else if (s === 'LATE') agg.late++
-        else if (s === 'ABSENT') agg.absent++
+        else if (s === 'ABSENT' || s === 'AWOL') agg.absent++
         else agg.other++
       })
       return {

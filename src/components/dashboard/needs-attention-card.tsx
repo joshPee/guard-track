@@ -38,7 +38,7 @@ export function NeedsAttentionCard() {
 
         if (attendanceData?.records) {
           const lateCount = attendanceData.records.filter((r: any) => r.status === 'LATE').length
-          const absentCount = attendanceData.records.filter((r: any) => r.status === 'ABSENT').length
+          const absentCount = attendanceData.records.filter((r: any) => r.status === 'ABSENT' || r.status === 'AWOL').length
           const missingCheckout = attendanceData.records.filter((r: any) => r.status === 'PRESENT' && !r.signOutTime).length
 
           if (lateCount > 0) {

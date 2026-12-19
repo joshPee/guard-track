@@ -431,6 +431,7 @@ enum AttendanceStatus {
   PRESENT
   LATE
   ABSENT
+  AWOL
   OFF
   LEAVE
   EXCUSED

@@ -363,7 +363,7 @@ export function exportDailyReportPDF(data: DailyReportData[], date: string, shif
 
   const presentCount = data.filter(r => r.status === 'PRESENT').length
   const lateCount = data.filter(r => r.status === 'LATE').length
-  const absentCount = data.filter(r => r.status === 'ABSENT').length
+  const absentCount = data.filter(r => r.status === 'ABSENT' || r.status === 'AWOL').length
 
   doc.setFontSize(8.5)
   doc.setFont('helvetica', 'bold')
@@ -688,6 +688,7 @@ export function exportAllGuardsWeeklyPDF(data: WeeklyReportData, weekStart: stri
           PRESENT: 'P',
           LATE: 'L',
           ABSENT: 'A',
+          AWOL: 'U',
           OFF: 'O',
           LEAVE: 'LV',
           EXCUSED: 'E',
@@ -932,6 +933,7 @@ export function exportAllGuardsMonthlyPDF(data: MonthlyReportData, month: string
           PRESENT: 'P',
           LATE: 'L',
           ABSENT: 'A',
+          AWOL: 'U',
           OFF: 'O',
           LEAVE: 'LV',
           EXCUSED: 'E',

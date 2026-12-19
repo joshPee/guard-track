@@ -70,7 +70,7 @@ async function buildSnapshot(reportDate: Date, shiftId: string) {
       totalLateMinutes,
       present: byStatus.PRESENT || 0,
       late: byStatus.LATE || 0,
-      absent: byStatus.ABSENT || 0,
+      absent: (byStatus.ABSENT || 0) + (byStatus.AWOL || 0),
     },
     deployment: { assigned: assignments },
     incidents: {

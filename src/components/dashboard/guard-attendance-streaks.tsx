@@ -82,7 +82,7 @@ export function GuardAttendanceStreaks() {
               if (status === 'PRESENT' || status === 'LATE') {
                 currentStreak++
                 checkDate.setDate(checkDate.getDate() - 1)
-              } else if (status === 'ABSENT' || !status) {
+              } else if (status === 'ABSENT' || status === 'AWOL' || !status) {
                 break
               } else {
                 checkDate.setDate(checkDate.getDate() - 1)

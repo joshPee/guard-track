@@ -124,6 +124,7 @@ const ATTENDANCE_STYLES: Record<string, string> = {
   PRESENT: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
   LATE: 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
   ABSENT: 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
+  AWOL: 'bg-red-200 text-red-800 dark:bg-red-950/60 dark:text-red-200',
   OFF: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
   LEAVE: 'bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300',
   EXCUSED: 'bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300',

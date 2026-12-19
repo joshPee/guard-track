@@ -79,7 +79,7 @@ interface LeaveRecord {
   reason?: string | null
 }
 
-type LiveStatus = 'PRESENT' | 'LATE' | 'ABSENT' | 'NOT_SIGNED_IN' | 'ON_LEAVE' | 'EXCUSED' | 'OFF_DUTY' | 'UNASSIGNED'
+type LiveStatus = 'PRESENT' | 'LATE' | 'ABSENT' | 'AWOL' | 'NOT_SIGNED_IN' | 'ON_LEAVE' | 'EXCUSED' | 'OFF_DUTY' | 'UNASSIGNED'
 
 interface RosterEntry {
   guard: GuardRef
@@ -93,7 +93,7 @@ interface RosterEntry {
   isExcusedAssignment?: boolean
 }
 
-const STATUS_ORDER: LiveStatus[] = ['NOT_SIGNED_IN', 'LATE', 'ABSENT', 'PRESENT', 'ON_LEAVE', 'EXCUSED', 'OFF_DUTY', 'UNASSIGNED']
+const STATUS_ORDER: LiveStatus[] = ['NOT_SIGNED_IN', 'LATE', 'ABSENT', 'AWOL', 'PRESENT', 'ON_LEAVE', 'EXCUSED', 'OFF_DUTY', 'UNASSIGNED']
 
 function isOffDuty(dp: { id: string; name: string } | null | undefined): boolean {
   if (!dp) return false
@@ -193,6 +193,7 @@ export default function LiveOperationsPage() {
       const s = rec.status?.toUpperCase()
       if (s === 'PRESENT' || s === 'LATE') return { status: s as LiveStatus }
       if (s === 'ABSENT') return { status: 'ABSENT' }
+      if (s === 'AWOL') return { status: 'AWOL' }
       if (s === 'OFF') return { status: 'OFF_DUTY' }
       if (s === 'LEAVE' || s === 'EXCUSED') return { status: 'ON_LEAVE' }
       return { status: 'NOT_SIGNED_IN' }
@@ -232,7 +233,7 @@ export default function LiveOperationsPage() {
     records.forEach((r) => {
       if (assignedGuardIds.has(r.guardId) || !r.guard) return
       const s = r.status?.toUpperCase()
-      const status: LiveStatus = s === 'PRESENT' || s === 'LATE' ? s : s === 'ABSENT' ? 'ABSENT' : 'UNASSIGNED'
+      const status: LiveStatus = s === 'PRESENT' || s === 'LATE' ? s : s === 'ABSENT' ? 'ABSENT' : s === 'AWOL' ? 'AWOL' : 'UNASSIGNED'
       unassignedEntries.push({
         guard: r.guard,
         dutyPointName: r.dutyPoint?.name || '—',
@@ -260,7 +261,7 @@ export default function LiveOperationsPage() {
       deployed: allEntries.filter((e) => !['OFF_DUTY', 'ON_LEAVE', 'EXCUSED'].includes(e.status)).length,
       onDuty: count('PRESENT') + count('LATE'),
       late: count('LATE'),
-      absent: count('ABSENT'),
+      absent: count('ABSENT') + count('AWOL'),
       notSignedIn: count('NOT_SIGNED_IN'),
       onLeave: count('ON_LEAVE') + count('EXCUSED'),
       offDuty: count('OFF_DUTY'),

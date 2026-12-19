@@ -65,6 +65,7 @@ export function attendanceScoreForStatus(status: string | null | undefined): num
     case 'LATE':
       return 7
     case 'ABSENT':
+    case 'AWOL':
       return 0
     default:
       return null // OFF, LEAVE, EXCUSED, or no record — excluded
@@ -86,10 +87,10 @@ export function computeMonthlyOverall(assessmentAvg: number, attendancePct: numb
 }
 
 // Attendance percentage for a set of daily statuses. Only countable days
-// (PRESENT / LATE / ABSENT) contribute; OFF, LEAVE and EXCUSED are excluded.
-// PRESENT = 100, LATE = 80, ABSENT = 0.
+// (PRESENT / LATE / ABSENT / AWOL) contribute; OFF, LEAVE and EXCUSED are excluded.
+// PRESENT = 100, LATE = 80, ABSENT / AWOL = 0.
 export function attendancePercent(statuses: string[]): number | null {
-  const weights: Record<string, number> = { PRESENT: 100, LATE: 80, ABSENT: 0 }
+  const weights: Record<string, number> = { PRESENT: 100, LATE: 80, ABSENT: 0, AWOL: 0 }
   const vals = statuses.map((s) => weights[s]).filter((v): v is number => v !== undefined)
   if (vals.length === 0) return null
   return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)

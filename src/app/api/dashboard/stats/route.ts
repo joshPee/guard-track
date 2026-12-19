@@ -32,7 +32,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       present: countFor('PRESENT'),
       late: countFor('LATE'),
-      absent: countFor('ABSENT'),
+      absent: countFor('ABSENT') + countFor('AWOL'),
       notSignedIn: totalGuards - signedIn,
       total: totalGuards,
     })

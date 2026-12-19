@@ -286,6 +286,16 @@ export default function AttendancePage() {
     const newRows = [...attendanceRows]
     newRows[index].status = 'ABSENT'
     newRows[index].signInTime = ''
+    if (!newRows[index].remarks) newRows[index].remarks = 'Did not report for duty'
+    setAttendanceRows(newRows)
+    setHasChanges(true)
+  }
+
+  const markRowAwol = (index: number) => {
+    const newRows = [...attendanceRows]
+    newRows[index].status = 'AWOL'
+    newRows[index].signInTime = ''
+    if (!newRows[index].remarks) newRows[index].remarks = 'Absent without permission'
     setAttendanceRows(newRows)
     setHasChanges(true)
   }
@@ -468,14 +478,14 @@ export default function AttendancePage() {
 
   // Convenience helper: mark all unlogged guards as ABSENT
   const markUnrecordedAsAbsent = () => {
-    const unrecordedCount = attendanceRows.filter(r => !r.signInTime || r.status === 'ABSENT').length
+    const unrecordedCount = attendanceRows.filter(r => (r.status !== 'AWOL') && (!r.signInTime || r.status === 'ABSENT')).length
     if (unrecordedCount === 0) {
       toast.info('All guards have already been logged')
       return
     }
 
     setAttendanceRows(prev => prev.map(row => {
-      if (!row.signInTime || row.status === 'ABSENT') {
+      if (row.status !== 'AWOL' && (!row.signInTime || row.status === 'ABSENT')) {
         return {
           ...row,
           status: 'ABSENT',
@@ -575,6 +585,23 @@ export default function AttendancePage() {
     setSelectedGuardIds(new Set())
   }
 
+  const bulkMarkAwol = () => {
+    setAttendanceRows(prev => prev.map(row => {
+      if (selectedGuardIds.has(row.guardId)) {
+        return {
+          ...row,
+          status: 'AWOL',
+          signInTime: '',
+          remarks: row.remarks || 'Absent without permission',
+        }
+      }
+      return row
+    }))
+    setHasChanges(true)
+    toast.success(`Marked ${selectedGuardIds.size} guards as AWOL`)
+    setSelectedGuardIds(new Set())
+  }
+
   const bulkMarkOff = () => {
     setAttendanceRows(prev => prev.map(row => {
       if (selectedGuardIds.has(row.guardId)) {
@@ -671,7 +698,7 @@ export default function AttendancePage() {
   // Filtered roster rows for list view
   const filteredRows = (() => {
     const STATUS_SORT_ORDER: Record<string, number> = {
-      PRESENT: 0, LATE: 1, ABSENT: 2, OFF: 3, LEAVE: 4, EXCUSED: 5,
+      PRESENT: 0, LATE: 1, ABSENT: 2, AWOL: 3, OFF: 4, LEAVE: 5, EXCUSED: 6,
     }
 
     const baseFiltered = attendanceRows.filter(row => {
@@ -683,10 +710,11 @@ export default function AttendancePage() {
       if (statusFilter === 'PRESENT') matchesStatus = row.status === 'PRESENT'
       else if (statusFilter === 'LATE') matchesStatus = row.status === 'LATE'
       else if (statusFilter === 'ABSENT') matchesStatus = row.status === 'ABSENT'
+      else if (statusFilter === 'AWOL') matchesStatus = row.status === 'AWOL'
       else if (statusFilter === 'OFF') matchesStatus = row.status === 'OFF'
       else if (statusFilter === 'EXCUSED') matchesStatus = row.status === 'EXCUSED'
       else if (statusFilter === 'LEAVE') matchesStatus = row.status === 'LEAVE'
-      else if (statusFilter === 'PENDING') matchesStatus = !row.signInTime && row.status !== 'OFF' && row.status !== 'EXCUSED' && row.status !== 'LEAVE'
+      else if (statusFilter === 'PENDING') matchesStatus = !row.signInTime && row.status !== 'OFF' && row.status !== 'EXCUSED' && row.status !== 'LEAVE' && row.status !== 'AWOL'
 
       // Filter by shift type chips (ALL/DS/NS) based on current shift selector
       let matchesShiftType = true
@@ -709,8 +737,8 @@ export default function AttendancePage() {
     } else {
       // pending first: unrecorded (no sign-in and still ABSENT) come first
       return [...baseFiltered].sort((a, b) => {
-        const aPending = !a.signInTime && a.status !== 'OFF' && a.status !== 'EXCUSED' && a.status !== 'LEAVE' ? 0 : 1
-        const bPending = !b.signInTime && b.status !== 'OFF' && b.status !== 'EXCUSED' && b.status !== 'LEAVE' ? 0 : 1
+        const aPending = !a.signInTime && a.status !== 'OFF' && a.status !== 'EXCUSED' && a.status !== 'LEAVE' && a.status !== 'AWOL' ? 0 : 1
+        const bPending = !b.signInTime && b.status !== 'OFF' && b.status !== 'EXCUSED' && b.status !== 'LEAVE' && b.status !== 'AWOL' ? 0 : 1
         return aPending - bPending || a.guardName.localeCompare(b.guardName)
       })
     }
@@ -722,11 +750,12 @@ export default function AttendancePage() {
     present: attendanceRows.filter(r => r.status === 'PRESENT').length,
     late: attendanceRows.filter(r => r.status === 'LATE').length,
     absent: attendanceRows.filter(r => r.status === 'ABSENT').length,
+    awol: attendanceRows.filter(r => r.status === 'AWOL').length,
     off: attendanceRows.filter(r => r.status === 'OFF').length,
     excused: attendanceRows.filter(r => r.status === 'EXCUSED').length,
     leave: attendanceRows.filter(r => r.status === 'LEAVE').length,
-    recorded: attendanceRows.filter(r => (r.signInTime && r.status !== 'ABSENT') || r.status === 'OFF' || r.status === 'EXCUSED' || r.status === 'LEAVE').length,
-    pending: attendanceRows.filter(r => (!r.signInTime && r.status === 'ABSENT') || (!r.signInTime && r.status !== 'OFF' && r.status !== 'EXCUSED' && r.status !== 'LEAVE')).length,
+    recorded: attendanceRows.filter(r => (r.signInTime && r.status !== 'ABSENT' && r.status !== 'AWOL') || r.status === 'OFF' || r.status === 'EXCUSED' || r.status === 'LEAVE').length,
+    pending: attendanceRows.filter(r => (!r.signInTime && (r.status === 'ABSENT' || r.status === 'AWOL')) || (!r.signInTime && r.status !== 'OFF' && r.status !== 'EXCUSED' && r.status !== 'LEAVE' && r.status !== 'AWOL')).length,
   }
 
   const completionPct = stats.total > 0 ? Math.round((stats.recorded / stats.total) * 100) : 0
@@ -954,12 +983,14 @@ export default function AttendancePage() {
           markRowPresent={markRowPresent}
           markRowLate={markRowLate}
           markRowAbsent={markRowAbsent}
+          markRowAwol={markRowAwol}
           markRowOff={markRowOff}
           markRowExcused={markRowExcused}
           markRowLeave={markRowLeave}
           bulkMarkPresent={bulkMarkPresent}
           bulkMarkLate={bulkMarkLate}
           bulkMarkAbsent={bulkMarkAbsent}
+          bulkMarkAwol={bulkMarkAwol}
           bulkMarkOff={bulkMarkOff}
           bulkAssignDutyPoint={bulkAssignDutyPoint}
           successMsg={successMsg}

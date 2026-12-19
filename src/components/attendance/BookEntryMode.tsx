@@ -372,7 +372,7 @@ export function BookEntryMode(props: BookEntryModeProps) {
             </div>
 
             {/* Additional Special Authorized Status Toggles */}
-            <div className="grid grid-cols-3 gap-2 pt-1">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => {
@@ -422,6 +422,23 @@ export function BookEntryMode(props: BookEntryModeProps) {
               >
                 <FileBadge className="h-3.5 w-3.5" />
                 On Exeat
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setBookStatus('AWOL')
+                  setBookTime('')
+                  if (!bookRemarks) setBookRemarks('Absent without permission')
+                }}
+                className={`py-2 px-2 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all ${bookStatus === 'AWOL'
+                    ? 'bg-red-700 text-white shadow-md ring-2 ring-red-500'
+                    : 'bg-red-50 dark:bg-red-950/30 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800'
+                  }`}
+                title="Absent without permission (AWOL)"
+              >
+                <UserX className="h-3.5 w-3.5" />
+                AWOL
               </button>
             </div>
           </div>

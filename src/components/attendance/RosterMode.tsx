@@ -9,7 +9,7 @@ import {
   Shield, CheckCircle, XCircle, AlertCircle,
   Search, X, Check,
   ListFilter, Layers, Coffee, FileBadge, Stethoscope,
-  Download, CalendarCheck,
+  Download, CalendarCheck, UserX,
 } from 'lucide-react'
 import {
   Guard, DutyPoint, AttendanceRow, LeaveInfo, STATUS_COLORS,
@@ -52,6 +52,7 @@ interface RosterModeProps {
   markRowPresent: (index: number, presetTime?: string) => void
   markRowLate: (index: number, presetTime?: string) => void
   markRowAbsent: (index: number) => void
+  markRowAwol: (index: number) => void
   markRowOff: (index: number) => void
   markRowExcused: (index: number) => void
   markRowLeave: (index: number) => void
@@ -59,6 +60,7 @@ interface RosterModeProps {
   bulkMarkPresent: () => void
   bulkMarkLate: () => void
   bulkMarkAbsent: () => void
+  bulkMarkAwol: () => void
   bulkMarkOff: () => void
   bulkAssignDutyPoint: (dutyPointId: string) => void
 
@@ -84,8 +86,8 @@ export function RosterMode(props: RosterModeProps) {
     shiftTypeFilter, setShiftTypeFilter, sortMode, onCycleSort, stats,
     hasChanges, saving, onSave, onAllOnTime, onExport,
     selectedGuardIds, setSelectedGuardIds, toggleSelectGuard, toggleSelectAll,
-    updateRow, markRowPresent, markRowLate, markRowAbsent, markRowOff, markRowExcused, markRowLeave,
-    bulkMarkPresent, bulkMarkLate, bulkMarkAbsent, bulkMarkOff, bulkAssignDutyPoint,
+    updateRow, markRowPresent, markRowLate, markRowAbsent, markRowAwol, markRowOff, markRowExcused, markRowLeave,
+    bulkMarkPresent, bulkMarkLate, bulkMarkAbsent, bulkMarkAwol, bulkMarkOff, bulkAssignDutyPoint,
     successMsg,
   } = props
 
@@ -213,6 +215,7 @@ export function RosterMode(props: RosterModeProps) {
               { key: 'PRESENT', label: 'Present', count: stats.present, activeCls: 'bg-emerald-600 text-white', dot: 'bg-emerald-500' },
               { key: 'LATE', label: 'Late', count: stats.late, activeCls: 'bg-amber-600 text-white', dot: 'bg-amber-500' },
               { key: 'ABSENT', label: 'Absent', count: stats.absent, activeCls: 'bg-rose-600 text-white', dot: 'bg-rose-500' },
+              { key: 'AWOL', label: 'AWOL', count: stats.awol, activeCls: 'bg-red-700 text-white', dot: 'bg-red-500' },
               { key: 'OFF', label: 'Off Day', count: stats.off, activeCls: 'bg-slate-600 text-white', dot: 'bg-slate-400' },
               { key: 'EXCUSED', label: 'Excuse Duty', count: stats.excused, activeCls: 'bg-purple-600 text-white', dot: 'bg-purple-500' },
               { key: 'LEAVE', label: 'On Leave / Exeat', count: stats.leave, activeCls: 'bg-blue-500 text-white', dot: 'bg-blue-400' },
@@ -315,6 +318,15 @@ export function RosterMode(props: RosterModeProps) {
               <Button
                 size="sm"
                 variant="outline"
+                onClick={bulkMarkAwol}
+                className="h-8 text-xs gap-1"
+              >
+                <UserX className="h-3 w-3" />
+                AWOL
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
                 onClick={bulkMarkOff}
                 className="h-8 text-xs gap-1"
               >
@@ -364,7 +376,7 @@ export function RosterMode(props: RosterModeProps) {
             <div className="block md:hidden space-y-3">
               {filteredRows.map((row) => {
                 const realIndex = attendanceRows.findIndex(r => r.guardId === row.guardId)
-                const isRecorded = row.signInTime && row.status !== 'ABSENT'
+                const isRecorded = row.signInTime && row.status !== 'ABSENT' && row.status !== 'AWOL'
                 const isSelected = selectedGuardIds.has(row.guardId)
 
                 return (
@@ -374,9 +386,11 @@ export function RosterMode(props: RosterModeProps) {
                         ? 'border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/20 dark:bg-emerald-950/10'
                         : row.status === 'LATE'
                           ? 'border-amber-200 dark:border-amber-900/50 bg-amber-50/20 dark:bg-amber-950/10'
-                          : row.status === 'ABSENT' && row.signInTime
-                            ? 'border-rose-200 dark:border-rose-900/50 bg-rose-50/20 dark:bg-rose-950/10'
-                            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+                          : row.status === 'AWOL'
+                            ? 'border-red-300 dark:border-red-800/60 bg-red-50/30 dark:bg-red-950/10'
+                            : row.status === 'ABSENT' && row.signInTime
+                              ? 'border-rose-200 dark:border-rose-900/50 bg-rose-50/20 dark:bg-rose-950/10'
+                              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
                       }`}
                   >
                     {/* Header: Guard Name, Badge, Status, Checkbox */}
@@ -525,7 +539,7 @@ export function RosterMode(props: RosterModeProps) {
                           </button>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-1.5">
+                        <div className="grid grid-cols-4 gap-1.5">
                           <button
                             type="button"
                             onClick={() => markRowOff(realIndex)}
@@ -563,6 +577,19 @@ export function RosterMode(props: RosterModeProps) {
                           >
                             <FileBadge className="h-3.5 w-3.5" />
                             Exeat
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => markRowAwol(realIndex)}
+                            className={`py-2 px-1 text-xs font-bold rounded-lg flex items-center justify-center gap-1 transition-all ${row.status === 'AWOL'
+                                ? 'bg-red-700 text-white shadow-xs'
+                                : 'bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 hover:bg-red-100'
+                              }`}
+                            title="Absent without permission"
+                          >
+                            <UserX className="h-3.5 w-3.5" />
+                            AWOL
                           </button>
                         </div>
                       </div>
@@ -674,6 +701,7 @@ export function RosterMode(props: RosterModeProps) {
                                   <SelectItem value="PRESENT">Present</SelectItem>
                                   <SelectItem value="LATE">Late</SelectItem>
                                   <SelectItem value="ABSENT">Absent</SelectItem>
+                                  <SelectItem value="AWOL">AWOL (No Permit)</SelectItem>
                                   <SelectItem value="OFF">Off</SelectItem>
                                   <SelectItem value="LEAVE">Leave</SelectItem>
                                   <SelectItem value="EXCUSED">Excused</SelectItem>
@@ -718,6 +746,13 @@ export function RosterMode(props: RosterModeProps) {
                                 className={`p-1.5 rounded-lg transition-colors ${row.status === 'ABSENT' ? 'bg-rose-600 text-white' : 'text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30'}`}
                               >
                                 <XCircle className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                onClick={() => markRowAwol(realIndex)}
+                                title="Absent Without Permission (AWOL)"
+                                className={`p-1.5 rounded-lg transition-colors ${row.status === 'AWOL' ? 'bg-red-700 text-white' : 'text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30'}`}
+                              >
+                                <UserX className="h-3.5 w-3.5" />
                               </button>
                               <button
                                 onClick={() => markRowOff(realIndex)}

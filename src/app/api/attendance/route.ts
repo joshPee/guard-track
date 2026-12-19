@@ -12,7 +12,7 @@ const attendanceRecordSchema = z.object({
   dutyPointId: z.string(),
   shiftDate: z.string(),
   signInTime: z.string().optional(),
-  status: z.enum(['PRESENT', 'LATE', 'ABSENT', 'OFF', 'LEAVE', 'EXCUSED']).optional(),
+  status: z.enum(['PRESENT', 'LATE', 'ABSENT', 'AWOL', 'OFF', 'LEAVE', 'EXCUSED']).optional(),
   minutesLate: z.number().default(0),
   remarks: z.string().optional(),
 })

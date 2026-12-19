@@ -547,9 +547,9 @@ export default function GuardDetailPage() {
 
       {/* Attendance Stats */}
       {(() => {
-        const counted = attendanceHistory.filter(r => r.status === 'PRESENT' || r.status === 'ABSENT')
+        const counted = attendanceHistory.filter(r => r.status === 'PRESENT' || r.status === 'ABSENT' || r.status === 'AWOL')
         const present = counted.filter(r => r.status === 'PRESENT').length
-        const absent = counted.filter(r => r.status === 'ABSENT').length
+        const absent = counted.filter(r => r.status === 'ABSENT' || r.status === 'AWOL').length
         const late = attendanceHistory.filter(r => r.minutesLate > 0).length
         const rate = counted.length > 0 ? Math.round((present / counted.length) * 100) : null
         return (
