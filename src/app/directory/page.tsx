@@ -1993,7 +1993,7 @@ export default function GuardDirectoryPage() {
                                   <SelectItem value="unassigned">-- Unassigned --</SelectItem>
                                   <SelectItem value="excused:SICK" className="text-xs text-violet-600 dark:text-violet-400">🤒 Excused — Sick / Ill</SelectItem>
                                   <SelectItem value="excused:PERMISSION" className="text-xs text-violet-600 dark:text-violet-400">📋 Excused — Permission</SelectItem>
-                                  <SelectItem value="excused:NO_PERMISSION" className="text-xs text-red-600 dark:text-red-400">⛔ Excused — Without Permission (AWOL)</SelectItem>
+                                  <SelectItem value="excused:NO_PERMISSION" className="text-xs text-red-600 dark:text-red-400">⛔ Absent — Without Permission</SelectItem>
                                   <SelectItem value="excused:OTHER" className="text-xs text-violet-600 dark:text-violet-400">❗ Excused — Other</SelectItem>
                                   {sortedDutyPoints.map((dp) => (
                                     <SelectItem key={dp.id} value={dp.id} className="text-xs">
@@ -2198,7 +2198,7 @@ export default function GuardDirectoryPage() {
                         <SelectItem value="unassigned">-- Unassigned --</SelectItem>
                         <SelectItem value="excused:SICK" className="text-xs text-violet-600 dark:text-violet-400">🤒 Excused — Sick / Ill</SelectItem>
                         <SelectItem value="excused:PERMISSION" className="text-xs text-violet-600 dark:text-violet-400">📋 Excused — Permission</SelectItem>
-                        <SelectItem value="excused:NO_PERMISSION" className="text-xs text-red-600 dark:text-red-400">⛔ Excused — Without Permission (AWOL)</SelectItem>
+                        <SelectItem value="excused:NO_PERMISSION" className="text-xs text-red-600 dark:text-red-400">⛔ Absent — Without Permission</SelectItem>
                         <SelectItem value="excused:OTHER" className="text-xs text-violet-600 dark:text-violet-400">❗ Excused — Other</SelectItem>
                         {sortedDutyPoints.map((dp) => (
                           <SelectItem key={dp.id} value={dp.id} className="text-xs">

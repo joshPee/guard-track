@@ -749,7 +749,7 @@ export function RosterMode(props: RosterModeProps) {
                               </button>
                               <button
                                 onClick={() => markRowAwol(realIndex)}
-                                title="Absent Without Permission (AWOL)"
+                                title="Absent Without Permission"
                                 className={`p-1.5 rounded-lg transition-colors ${row.status === 'AWOL' ? 'bg-red-700 text-white' : 'text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30'}`}
                               >
                                 <UserX className="h-3.5 w-3.5" />
