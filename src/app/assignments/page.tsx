@@ -94,6 +94,21 @@ interface DailyAssignment {
   excuseReason?: string | null
 }
 
+// Senior officers = supervisory / response designations. Prah Joshua Kwame
+// (GT-054, 2iC) is the site executive — exempt from the Snr Officers view.
+const SNR_EXEMPT_BADGE = 'GT-054'
+
+function isSnrOfficerGuard(guard: { badgeId: string; designation: string | null }): boolean {
+  if (guard.badgeId === SNR_EXEMPT_BADGE) return false
+  const d = (guard.designation || '').toLowerCase()
+  return (
+    d.includes('supervisor') ||
+    d.includes('response officer') ||
+    d.includes('2ic') ||
+    d.includes('2 i/c')
+  )
+}
+
 export default function AssignmentsPortalPage() {
   const [shifts, setShifts] = useState<Shift[]>([])
   const [dutyPoints, setDutyPoints] = useState<DutyPoint[]>([])
@@ -103,7 +118,7 @@ export default function AssignmentsPortalPage() {
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0])
   const [selectedShift, setSelectedShift] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedDutyPointFilter, setSelectedDutyPointFilter] = useState('ALL')
+  const [officerTab, setOfficerTab] = useState<'JNR' | 'SNR'>('JNR')
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [viewMode, setViewMode] = useState<'flat' | 'zone' | 'table'>('flat')
@@ -115,7 +130,6 @@ export default function AssignmentsPortalPage() {
   const [attendanceMap, setAttendanceMap] = useState<
     Record<string, { inTime: string | null; status: string | null; minutesLate?: number }>
   >({})
-  const [checkInFilter, setCheckInFilter] = useState<'ALL' | 'IN' | 'NOT_IN' | 'LATE'>('ALL')
   const [shiftNote, setShiftNote] = useState('')
   const [incidents, setIncidents] = useState<
     Array<{
@@ -360,16 +374,6 @@ export default function AssignmentsPortalPage() {
     setSelectedDate(d.toISOString().split('T')[0])
   }
 
-  // Unique duty points in current assignments with guard counts
-  const dutyPointsList = useMemo(() => {
-    const map = new Map<string, number>()
-    dailyAssignments.forEach((a) => {
-      const name = a.dutyPoint.name
-      map.set(name, (map.get(name) || 0) + 1)
-    })
-    return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]))
-  }, [dailyAssignments])
-
   // Calculate uncovered/understaffed posts (critical duty points below required headcount)
   // Only check if assignments have been submitted for this shift
   const uncoveredPosts = useMemo(() => {
@@ -429,56 +433,38 @@ export default function AssignmentsPortalPage() {
           assignment.dutyPoint.name.toLowerCase().includes(q) ||
           (assignment.guard.phone && assignment.guard.phone.includes(q))
 
-        const matchesDutyPoint =
-          selectedDutyPointFilter === 'ALL'
-            ? q !== '' ? true : !isOutside
-            : assignment.dutyPoint.name === selectedDutyPointFilter
+        // Outside-deployed guards only appear when searching or in Outside view
+        const matchesScope = q !== '' ? true : !isOutside
 
-        const isOffDuty =
-          assignment.dutyPoint.name.toLowerCase().includes('off duty') ||
-          assignment.dutyPoint.name.toLowerCase().includes('off day')
-        const att = attendanceMap[assignment.guard.id]
-        const matchesCheckIn =
-          checkInFilter === 'ALL'
-            ? true
-            : checkInFilter === 'IN'
-              ? !!att?.inTime
-              : checkInFilter === 'LATE'
-                ? att?.status === 'LATE'
-                : !att?.inTime && !assignment.excused && !isOffDuty && !isOutside
-
-        return matchesSearch && matchesDutyPoint && matchesCheckIn
+        return matchesSearch && matchesScope
       })
     },
-    [searchQuery, selectedDutyPointFilter, checkInFilter, attendanceMap]
+    [searchQuery, attendanceMap]
   )
 
-  const checkInCounts = useMemo(() => {
-    let inCount = 0
-    let lateCount = 0
-    let notInCount = 0
+  // Officer-level split: Jnr Guards vs Snr Officers (designation-based)
+  const applyOfficerTab = useCallback(
+    (list: DailyAssignment[]) =>
+      list.filter((a) => (officerTab === 'SNR') === isSnrOfficerGuard(a.guard)),
+    [officerTab]
+  )
+
+  const officerCounts = useMemo(() => {
+    let jnr = 0
+    let snr = 0
     dailyAssignments.forEach((a) => {
       if (a.guard.excludeFromDuty) return
-      const n = a.dutyPoint.name.toLowerCase()
-      const isOff = n.includes('off duty') || n.includes('off day')
-      const isOut = n.includes('outside')
-      if (isOff || isOut || a.excused) return
-      const att = attendanceMap[a.guard.id]
-      if (att?.inTime) {
-        inCount++
-        if (att.status === 'LATE') lateCount++
-      } else {
-        notInCount++
-      }
+      if (isSnrOfficerGuard(a.guard)) snr++
+      else jnr++
     })
-    return { inCount, lateCount, notInCount }
-  }, [dailyAssignments, attendanceMap])
+    return { jnr, snr }
+  }, [dailyAssignments])
 
   const filteredAssignments = useMemo(() => {
-    if (showOutsideView) {
-      const q = searchQuery.trim().toLowerCase()
-      return outsideAssignments.filter((a) => {
+    const base = showOutsideView
+      ? outsideAssignments.filter((a) => {
         if (a.guard.excludeFromDuty) return false
+        const q = searchQuery.trim().toLowerCase()
         return (
           q === '' ||
           a.guard.fullName.toLowerCase().includes(q) ||
@@ -486,13 +472,13 @@ export default function AssignmentsPortalPage() {
           (a.guard.phone && a.guard.phone.includes(q))
         )
       })
-    }
-    return filterAssignmentList(dailyAssignments)
-  }, [showOutsideView, outsideAssignments, dailyAssignments, filterAssignmentList, searchQuery])
+      : filterAssignmentList(dailyAssignments)
+    return applyOfficerTab(base)
+  }, [showOutsideView, outsideAssignments, dailyAssignments, filterAssignmentList, searchQuery, applyOfficerTab])
 
   const filteredOppositeAssignments = useMemo(
-    () => filterAssignmentList(nightAssignments),
-    [nightAssignments, filterAssignmentList]
+    () => applyOfficerTab(filterAssignmentList(nightAssignments)),
+    [nightAssignments, filterAssignmentList, applyOfficerTab]
   )
 
   // Group assignments by zone for zone-based view
@@ -627,29 +613,20 @@ export default function AssignmentsPortalPage() {
     })
 
     // Build WhatsApp message
-    const title =
-      checkInFilter === 'LATE'
-        ? '⏰ *PCC LATE COMERS REPORT*'
-        : checkInFilter === 'NOT_IN'
-          ? '🚨 *PCC NOT CHECKED IN*'
-          : checkInFilter === 'IN'
-            ? '✅ *PCC CHECKED IN ROSTER*'
-            : '🏛️ *PCC SECURITY GUARD ROSTER*'
+    const title = officerTab === 'SNR'
+      ? '🎖️ *PCC SNR OFFICERS ROSTER*'
+      : '🛡️ *PCC JNR GUARDS ROSTER*'
 
     let message = `${title}\n`
     message += `📅 ${dateStr}\n`
     message += `🕐 ${selectedShiftObj?.name || 'Selected Shift'}\n\n`
 
     // Summary stats
-    if (checkInFilter === 'ALL') {
-      message += `📊 *SUMMARY*\n`
-      message += `├─ On Campus: ${stats.campusCount}\n`
-      message += `├─ Outside: ${stats.outsideCount}\n`
-      message += `├─ Off Duty: ${stats.offDutyCount}\n`
-      message += `└─ Total: ${stats.total}\n\n`
-    } else {
-      message += `📊 *FILTERED COUNT:* ${filteredAssignments.length} guard${filteredAssignments.length !== 1 ? 's' : ''}\n\n`
-    }
+    message += `📊 *SUMMARY*\n`
+    message += `├─ On Campus: ${stats.campusCount}\n`
+    message += `├─ Outside: ${stats.outsideCount}\n`
+    message += `├─ Off Duty: ${stats.offDutyCount}\n`
+    message += `└─ Total: ${stats.total}\n\n`
 
     if (shiftNote.trim()) {
       message += `📝 *SHIFT BRIEFING*\n${shiftNote.trim()}\n\n`
@@ -672,8 +649,6 @@ export default function AssignmentsPortalPage() {
         })
         if (att.status === 'LATE') {
           line += ` (${t}${att.minutesLate ? ` · ${att.minutesLate}m late` : ' · Late'})`
-        } else if (checkInFilter !== 'ALL') {
-          line += ` (${t})`
         }
       }
       byDutyPoint.get(name)!.push(line)
@@ -904,7 +879,7 @@ export default function AssignmentsPortalPage() {
                       {uncoveredPosts.length} Understaffed Duty Point{uncoveredPosts.length > 1 ? 's' : ''}
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Click a duty point to filter the roster
+                      Posts below required coverage for this shift
                     </p>
                   </div>
                 </div>
@@ -917,29 +892,23 @@ export default function AssignmentsPortalPage() {
 
               <div className="flex flex-wrap gap-2">
                 {uncoveredPosts.map((post) => {
-                  const isActive = selectedDutyPointFilter === post.name
                   const isVacant = post.assigned === 0
                   return (
-                    <button
-                      type="button"
+                    <span
                       key={post.name}
-                      onClick={() => setSelectedDutyPointFilter(isActive ? 'ALL' : post.name)}
-                      title={isActive ? 'Click to clear post filter' : `Filter roster by ${post.name}`}
-                      className={`group inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${isActive
-                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white shadow-xs'
-                          : 'bg-slate-50/80 dark:bg-slate-800/60 border-slate-200/90 dark:border-slate-700/70 text-slate-700 dark:text-slate-200 hover:bg-amber-50/70 hover:border-amber-300 dark:hover:bg-amber-950/30 dark:hover:border-amber-700/70'
-                        }`}
+                      className="group inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-xs font-medium bg-slate-50/80 dark:bg-slate-800/60 border-slate-200/90 dark:border-slate-700/70 text-slate-700 dark:text-slate-200"
                     >
                       <span
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${isActive
-                            ? 'bg-amber-400 dark:bg-amber-600'
-                            : isVacant
-                              ? 'bg-rose-500'
-                              : 'bg-amber-500'
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${isVacant
+                            ? 'bg-rose-500'
+                            : 'bg-amber-500'
                           }`}
                       />
                       <span className="truncate max-w-[200px]">{post.name}</span>
-                    </button>
+                      <span className="text-[10px] font-bold text-slate-400">
+                        {post.assigned}/{post.required}
+                      </span>
+                    </span>
                   )
                 })}
               </div>
@@ -1081,34 +1050,29 @@ export default function AssignmentsPortalPage() {
               </div>
             </div>
 
-            {/* Location Filter Bar — compact dropdown */}
+            {/* Officer Level Tabs + View Controls */}
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-                <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
-                <Label className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0 whitespace-nowrap">
-                  Filter Post
-                </Label>
-                <Select value={selectedDutyPointFilter} onValueChange={setSelectedDutyPointFilter}>
-                  <SelectTrigger className="h-8 text-xs flex-1 max-w-xs min-w-0 bg-slate-50/70 dark:bg-slate-800/60">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">All Posts ({stats.totalAssigned})</SelectItem>
-                    {dutyPointsList.map(([name, count]) => (
-                      <SelectItem key={name} value={name}>
-                        {name} ({count})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {selectedDutyPointFilter !== 'ALL' && (
-                  <button
-                    onClick={() => setSelectedDutyPointFilter('ALL')}
-                    className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline shrink-0"
-                  >
-                    Clear
-                  </button>
-                )}
+              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setOfficerTab('JNR')}
+                  className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${officerTab === 'JNR'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                >
+                  Jnr Officers ({officerCounts.jnr})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOfficerTab('SNR')}
+                  className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${officerTab === 'SNR'
+                      ? 'bg-amber-500 text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                >
+                  Snr Officers ({officerCounts.snr})
+                </button>
               </div>
               <div className="flex items-center gap-2 shrink-0 ml-auto">
                 {/* View Mode & Split View Icon Group */}
@@ -1162,51 +1126,12 @@ export default function AssignmentsPortalPage() {
                 <div className="text-[11px] text-slate-400 shrink-0 flex items-center gap-1.5 whitespace-nowrap">
                   {refreshing && <Loader2 className="w-3 h-3 animate-spin text-blue-500" />}
                   <span>
-                    Showing {filteredAssignments.length} of{' '}
-                    {selectedDutyPointFilter === 'ALL'
-                      ? stats.totalAssigned
-                      : dutyPointsList.find(([name]) => name === selectedDutyPointFilter)?.[1] ?? stats.totalAssigned}{' '}
-                    guards
+                    Showing {filteredAssignments.length} of {stats.totalAssigned} guards
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Check-In Status Filter Pills */}
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                Check-In Status:
-              </span>
-              <div className="inline-flex flex-wrap items-center gap-1 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800">
-                {[
-                  { key: 'ALL' as const, label: 'All' },
-                  { key: 'IN' as const, label: `Checked In (${checkInCounts.inCount})` },
-                  { key: 'NOT_IN' as const, label: `Not In (${checkInCounts.notInCount})` },
-                  { key: 'LATE' as const, label: `Late (${checkInCounts.lateCount})` },
-                ].map((tab) => {
-                  const active = checkInFilter === tab.key
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => setCheckInFilter(tab.key)}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${active
-                          ? tab.key === 'IN'
-                            ? 'bg-emerald-600 text-white shadow-xs'
-                            : tab.key === 'LATE'
-                              ? 'bg-amber-500 text-white shadow-xs'
-                              : tab.key === 'NOT_IN'
-                                ? 'bg-slate-700 text-white shadow-xs'
-                                : 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                        }`}
-                    >
-                      {tab.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
           </CardContent>
         </Card>
 
@@ -1368,33 +1293,23 @@ export default function AssignmentsPortalPage() {
                 </div>
                 <div className="space-y-1">
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    {checkInFilter === 'LATE'
-                      ? 'No Late Arrivals'
-                      : checkInFilter === 'NOT_IN'
-                        ? 'All Rostered Guards Checked In'
-                        : checkInFilter === 'IN'
-                          ? 'No Guards Checked In Yet'
-                          : showOutsideView
-                            ? 'No Outside Deployments'
-                            : 'No Duty Assignments Found'}
+                    {showOutsideView
+                      ? 'No Outside Deployments'
+                      : officerTab === 'SNR'
+                        ? 'No Senior Officers Assigned'
+                        : 'No Junior Guards Assigned'}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-                    {checkInFilter === 'LATE'
-                      ? 'Everyone who has checked in for this shift arrived on time.'
-                      : checkInFilter === 'NOT_IN'
-                        ? 'Every active campus guard on this shift has checked in.'
-                        : searchQuery || selectedDutyPointFilter !== 'ALL' || checkInFilter !== 'ALL' || showOutsideView
-                          ? 'No assignments matched your active search or filters.'
-                          : `No guard assignments have been scheduled for ${new Date(selectedDate).toLocaleDateString()} on the selected shift.`}
+                    {searchQuery || showOutsideView
+                      ? 'No assignments matched your active search or view.'
+                      : `No ${officerTab === 'SNR' ? 'senior officer' : 'junior guard'} assignments have been scheduled for ${new Date(selectedDate).toLocaleDateString()} on the selected shift.`}
                   </p>
                 </div>
 
-                {(searchQuery || selectedDutyPointFilter !== 'ALL' || checkInFilter !== 'ALL' || showOutsideView) && (
+                {(searchQuery || showOutsideView) && (
                   <Button
                     onClick={() => {
                       setSearchQuery('')
-                      setSelectedDutyPointFilter('ALL')
-                      setCheckInFilter('ALL')
                       setShowOutsideView(false)
                     }}
                     variant="outline"
