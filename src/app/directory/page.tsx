@@ -100,8 +100,13 @@ interface DailyAssignment {
   date: string
 }
 
-function isNonDutyGuard(guard: Pick<Guard, 'excludeFromDuty' | 'designation'>): boolean {
+// Isaac Owusu Awortwe (GT-055, Snr Supervisor) also serves as a duty guard
+// and must remain assignable despite his supervisory designation.
+const DUTY_EXEMPT_BADGES = new Set(['GT-055'])
+
+function isNonDutyGuard(guard: Pick<Guard, 'badgeId' | 'excludeFromDuty' | 'designation'>): boolean {
   if (guard.excludeFromDuty) return true
+  if (guard.badgeId && DUTY_EXEMPT_BADGES.has(guard.badgeId)) return false
   const d = (guard.designation || '').toLowerCase().trim()
   return (
     d.includes('2ic') ||
