@@ -38,7 +38,6 @@ import {
   CalendarCheck,
   List,
   Loader2,
-  Columns2,
   ClipboardList,
   ShieldAlert,
   ArrowUp,
@@ -135,7 +134,6 @@ export default function AssignmentsPortalPage() {
   const [dutyPoints, setDutyPoints] = useState<DutyPoint[]>([])
   const [zones, setZones] = useState<Zone[]>([])
   const [dailyAssignments, setDailyAssignments] = useState<DailyAssignment[]>([])
-  const [nightAssignments, setNightAssignments] = useState<DailyAssignment[]>([])
   const [selectedDate, setSelectedDate] = useState(localTodayStr)
   const [selectedShift, setSelectedShift] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
@@ -144,7 +142,6 @@ export default function AssignmentsPortalPage() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [viewMode, setViewMode] = useState<'flat' | 'zone' | 'table'>('flat')
-  const [splitView, setSplitView] = useState(false)
   // Outside deployed count & list — shift-independent, derived from all assignments for the date
   const [outsideDeployedCount, setOutsideDeployedCount] = useState(0)
   const [outsideAssignments, setOutsideAssignments] = useState<DailyAssignment[]>([])
@@ -274,23 +271,6 @@ export default function AssignmentsPortalPage() {
         const outsideList = Array.from(outsideByGuard.values())
         setOutsideAssignments(outsideList)
         setOutsideDeployedCount(outsideList.length)
-
-        // For split view, also fetch the opposite shift
-        if (splitView && shifts.length >= 2) {
-          const dayShift = shifts.find((s) => s.name.toLowerCase().includes('day'))
-          const nightShift = shifts.find((s) => s.name.toLowerCase().includes('night'))
-          const oppositeShiftId = selectedShift === dayShift?.id ? nightShift?.id : dayShift?.id
-
-          if (oppositeShiftId) {
-            const oppositeRes = await fetch(`/api/daily-assignments?date=${selectedDate}&shiftId=${oppositeShiftId}&includeExcused=1`)
-            if (oppositeRes.ok) {
-              const oppositeData = await oppositeRes.json()
-              setNightAssignments(Array.isArray(oppositeData) ? oppositeData : [])
-            }
-          }
-        } else {
-          setNightAssignments([])
-        }
       }
 
       // Live check-in status overlay (authenticated attendance API + public kiosk endpoint for today)
@@ -374,7 +354,7 @@ export default function AssignmentsPortalPage() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [selectedDate, selectedShift, splitView, shifts])
+  }, [selectedDate, selectedShift, shifts])
 
   useEffect(() => {
     if (selectedDate && selectedShift) {
@@ -383,13 +363,6 @@ export default function AssignmentsPortalPage() {
       return () => clearInterval(interval)
     }
   }, [selectedDate, selectedShift, fetchDailyAssignments])
-
-  // Re-fetch when split view toggles
-  useEffect(() => {
-    if (selectedDate && selectedShift && splitView) {
-      fetchDailyAssignments(true)
-    }
-  }, [splitView, selectedDate, selectedShift, fetchDailyAssignments])
 
   // Quick date navigator helpers
   const handleDateShift = (deltaDays: number) => {
@@ -543,11 +516,6 @@ export default function AssignmentsPortalPage() {
       return true
     })
   }, [showOutsideView, outsideAssignments, dailyAssignments, filterAssignmentList, searchQuery, applyOfficerTab, statusFilter, attendanceMap])
-
-  const filteredOppositeAssignments = useMemo(
-    () => applyOfficerTab(filterAssignmentList(nightAssignments)),
-    [nightAssignments, filterAssignmentList, applyOfficerTab]
-  )
 
   // Group assignments by zone for zone-based view
   const assignmentsByZone = useMemo(() => {
@@ -755,11 +723,6 @@ export default function AssignmentsPortalPage() {
 
   const selectedShiftObj = shifts.find((s) => s.id === selectedShift)
   const isDayShift = selectedShiftObj?.name.toLowerCase().includes('day') ?? true
-  const oppositeShiftObj = useMemo(() => {
-    const dayShift = shifts.find((s) => s.name.toLowerCase().includes('day'))
-    const nightShift = shifts.find((s) => s.name.toLowerCase().includes('night'))
-    return selectedShift === dayShift?.id ? nightShift : dayShift
-  }, [shifts, selectedShift])
 
   // Render a single assignment card (reusable for both flat and zone views)
   const renderAssignmentCard = (assignment: DailyAssignment, shiftCtx?: 'DAY' | 'NIGHT') => {
@@ -1219,7 +1182,7 @@ export default function AssignmentsPortalPage() {
             </div>
 
             {/* Row 2: Officer Level + Count + View Mode (strictly inline horizontally) */}
-            <div className="px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 flex-nowrap bg-slate-50/40 dark:bg-slate-900/50">
+            <div className="px-3 sm:px-4 py-2.5 flex items-center justify-between gap-3 flex-nowrap bg-slate-50/40 dark:bg-slate-900/50">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0">
                   <button
@@ -1250,7 +1213,7 @@ export default function AssignmentsPortalPage() {
                 </span>
               </div>
 
-              {/* View Mode & Split View Icon Group */}
+              {/* View Mode Icon Group */}
               <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0">
                 <button
                   type="button"
@@ -1284,18 +1247,6 @@ export default function AssignmentsPortalPage() {
                   title="Compact Table View"
                 >
                   <List className="w-4 h-4" />
-                </button>
-                <div className="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-0.5" />
-                <button
-                  type="button"
-                  onClick={() => setSplitView(!splitView)}
-                  className={`w-7 h-7 inline-flex items-center justify-center rounded-md transition-all ${splitView
-                    ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  title={splitView ? 'Exit Split View' : 'Split View (Day vs Night)'}
-                >
-                  <Columns2 className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -1351,55 +1302,6 @@ export default function AssignmentsPortalPage() {
           </CardContent>
         </Card>
 
-        {/* Split View: Selected Shift vs Opposite Shift Side-by-Side */}
-        {splitView && !loading && (
-          <div className={`grid grid-cols-1 lg:grid-cols-2 gap-6 print:hidden transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
-            {/* Primary Selected Shift Column */}
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 px-2">
-                {isDayShift ? (
-                  <Sun className="w-4 h-4 text-amber-500" />
-                ) : (
-                  <Moon className="w-4 h-4 text-indigo-400" />
-                )}
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  {selectedShiftObj?.name || (isDayShift ? 'Day Shift' : 'Night Shift')}
-                </h3>
-                <span className="text-xs text-slate-500">
-                  ({filteredAssignments.length} guard{filteredAssignments.length !== 1 ? 's' : ''})
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {filteredAssignments.map((assignment) =>
-                  renderAssignmentCard(assignment, isDayShift ? 'DAY' : 'NIGHT')
-                )}
-              </div>
-            </div>
-
-            {/* Opposite Shift Column */}
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 px-2">
-                {isDayShift ? (
-                  <Moon className="w-4 h-4 text-indigo-400" />
-                ) : (
-                  <Sun className="w-4 h-4 text-amber-500" />
-                )}
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
-                  {oppositeShiftObj?.name || (isDayShift ? 'Night Shift' : 'Day Shift')}
-                </h3>
-                <span className="text-xs text-slate-500">
-                  ({filteredOppositeAssignments.length} guard{filteredOppositeAssignments.length !== 1 ? 's' : ''})
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {filteredOppositeAssignments.map((assignment) =>
-                  renderAssignmentCard(assignment, isDayShift ? 'NIGHT' : 'DAY')
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Content Section: Skeletons, Empty State, Table, or Card Grid (screen only) */}
         <div className={`print:hidden transition-opacity ${refreshing ? 'opacity-60' : ''}`}>
           {loading ? (
@@ -1424,9 +1326,6 @@ export default function AssignmentsPortalPage() {
                 </div>
               ))}
             </div>
-          ) : splitView ? (
-            /* Split View is handled above */
-            null
           ) : filteredAssignments.length === 0 ? (
             <Card className="border-slate-200/80 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900/90 rounded-2xl">
               <CardContent className="py-16 text-center space-y-3">
