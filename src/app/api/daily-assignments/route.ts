@@ -159,6 +159,34 @@ export async function GET(req: Request) {
           }
         }
       }
+
+      if (searchParams.get('includeOutside') === '1') {
+        const presentIds = new Set(
+          (assignments as any[]).map((a) => a.guard?.id || a.guardId).filter(Boolean)
+        )
+        const outsideGuards = await prisma.guard.findMany({
+          where: {
+            status: 'ACTIVE',
+            shiftType: 'OUTSIDE',
+            excludeFromDuty: false,
+            id: { notIn: Array.from(presentIds) },
+          },
+          include: { defaultDutyPoint: true },
+          orderBy: { fullName: 'asc' },
+        })
+        for (const g of outsideGuards) {
+          ;(assignments as any[]).push({
+            id: `outside-${g.id}`,
+            guardId: g.id,
+            guard: g,
+            dutyPoint: g.defaultDutyPoint || { id: 'outside-deployment', name: 'Outside Deployment' },
+            dutyPointId: g.defaultDutyPointId || 'outside-deployment',
+            shift: { id: shiftId || '', name: 'Outside' },
+            date: new Date(date),
+            excused: false,
+          })
+        }
+      }
     }
 
     return NextResponse.json(assignments)
